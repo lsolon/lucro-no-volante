@@ -38,8 +38,15 @@ export function HotmartButtons() {
           {plan.label} (Hotmart)
         </button>
       ))}
-      <p className="text-xs text-slate-500">
-        Na compra, use o mesmo e-mail do seu login no app: <strong>{auth.currentUser?.email}</strong>
+      <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        <strong>Atenção:</strong> o acesso ao app é feito somente com uma conta Google. No pagamento, use
+        exatamente o e-mail da sua conta Google
+        {auth.currentUser?.email ? (
+          <>
+            : <strong>{auth.currentUser.email}</strong>
+          </>
+        ) : null}
+        . Com outro e-mail, o acesso não é liberado automaticamente.
       </p>
     </div>
   );
