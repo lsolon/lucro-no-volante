@@ -119,6 +119,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Compras da Hotmart: só o servidor (Admin SDK) lê e grava.
+    match /hotmart_purchases/{email} {
+      allow read, write: if false;
+    }
+
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
       allow write: if isAdmin();

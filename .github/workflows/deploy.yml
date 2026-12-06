@@ -27,7 +27,7 @@ jobs:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USERNAME }}
           key: ${{ secrets.SSH_KEY }}
-                    script: |
+          script: |
             set -e
             cd /home/ubuntu/lucronovolante
 
@@ -35,6 +35,12 @@ jobs:
             echo "VITE_APPSHEET_ACCESS_KEY=${{ secrets.VITE_APPSHEET_ACCESS_KEY }}" >> .env
             echo "VITE_APPSHEET_TABLE_NAME=${{ secrets.VITE_APPSHEET_TABLE_NAME }}" >> .env
             echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" >> .env
+
+            echo "HOTMART_HOTTOK=${{ secrets.HOTMART_HOTTOK }}" >> .env
+            echo "HOTMART_PRODUCT_ID=${{ secrets.HOTMART_PRODUCT_ID }}" >> .env
+            echo "HOTMART_CHECKOUT_MENSAL=${{ secrets.HOTMART_CHECKOUT_MENSAL }}" >> .env
+            echo "HOTMART_CHECKOUT_ANUAL=${{ secrets.HOTMART_CHECKOUT_ANUAL }}" >> .env
+            echo "MERCADOPAGO_ACCESS_TOKEN=${{ secrets.MERCADOPAGO_ACCESS_TOKEN }}" >> .env
 
             npm install
             npm run build

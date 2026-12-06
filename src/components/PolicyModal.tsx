@@ -53,7 +53,7 @@ export function PolicyModal({ isOpen, onClose, type }: PolicyModalProps) {
                   <p>Ao utilizar o aplicativo LucroNoVolante, você declara estar de acordo com estes Termos de Uso.</p>
                   
                   <p><strong>2. Assinatura Anual e Valores</strong></p>
-                  <p>O aplicativo opera no modelo de assinatura anual no valor de R$ 97,00 (equivalente a cerca de R$ 8,08/mês), oferecendo período de teste gratuito de 30 dias para novos usuários.</p>
+                  <p>O aplicativo opera no modelo de assinatura anual no valor de R$ 97,00 (equivalente a cerca de R$ 8,08/mês) ou, pela Hotmart, nos planos mensal e anual com os valores exibidos no checkout, oferecendo período de teste gratuito de 30 dias para novos usuários.</p>
                   
                   <p><strong>3. Cancelamento a Qualquer Momento</strong></p>
                   <p>Você pode cancelar sua assinatura a qualquer momento diretamente pelo app ou pelo suporte, sem multas, carências ou taxas de rescisão.</p>
@@ -61,8 +61,8 @@ export function PolicyModal({ isOpen, onClose, type }: PolicyModalProps) {
                   <p><strong>4. Direito de Arrependimento de 7 Dias (Art. 49 do CDC)</strong></p>
                   <p>Em conformidade com o artigo 49 do Código de Defesa do Consumidor (Lei nº 8.078/1990), você tem até 7 (sete) dias corridos após a contratação para exercer o direito de arrependimento, com reembolso integral de quaisquer valores eventualmente pagos.</p>
                   
-                  <p><strong>5. Processamento Seguro pelo Mercado Pago</strong></p>
-                  <p>Todos os pagamentos e renovações são processados pela plataforma parceira Mercado Pago, garantindo conformidade e segurança bancária.</p>
+                  <p><strong>5. Processamento Seguro dos Pagamentos</strong></p>
+                  <p>Todos os pagamentos e renovações são processados pelas plataformas parceiras Mercado Pago ou Hotmart, garantindo conformidade e segurança bancária.</p>
                   
                   <p><strong>6. Limitação de Responsabilidade</strong></p>
                   <p>O LucroNoVolante é uma ferramenta tecnológica de organização, cálculo e gestão financeira pessoal. O aplicativo não presta serviços de consultoria contábil, fiscal ou tributária e não substitui o trabalho ou aconselhamento de um contador profissional.</p>

@@ -81,6 +81,7 @@ interface SettingsViewProps {
 }
 
 import { CheckoutButton } from './CheckoutButton';
+import { HotmartButtons } from './HotmartButtons';
 
 export default function SettingsView({ 
   fixedCosts, 
@@ -1001,7 +1002,7 @@ export default function SettingsView({
                 <h3 className="font-bold text-slate-800">Assinatura Premium</h3>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Adquira ou renove sua assinatura Premium de forma segura através do Mercado Pago.
+                Adquira ou renove sua assinatura Premium de forma segura pelo Mercado Pago ou pela Hotmart.
               </p>
               
               <div className="bg-slate-50 p-4 border border-slate-100 rounded-2xl flex flex-col gap-4">
@@ -1014,6 +1015,7 @@ export default function SettingsView({
                   price={97.00} 
                   className="w-full"
                 />
+                <HotmartButtons />
               </div>
             </div>
 

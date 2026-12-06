@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import type { Request, Response, NextFunction } from "express";
 import { createServer as createViteServer } from "vite";
@@ -9,6 +10,7 @@ import { MercadoPagoConfig, Preference, Payment } from "mercadopago";
 import { initializeApp, getApps, getApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { applyHotmartAction, hotmartAccessUntil, isValidHottok, parseHotmartEvent } from "./hotmart.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,6 +39,7 @@ const adminDb = getFirestore(adminApp, 'lucro-db');
 interface AuthRequest extends Request {
   uid?: string;
   email?: string;
+  emailVerified?: boolean;
 }
 
 // Middleware requireAuth
@@ -55,6 +58,7 @@ const requireAuth = async (req: AuthRequest, res: Response, next: NextFunction) 
     const decoded = await adminAuth.verifyIdToken(idToken);
     req.uid = decoded.uid;
     req.email = (decoded.email || "").toLowerCase();
+    req.emailVerified = decoded.email_verified === true;
     next();
   } catch (error) {
     console.warn("[Auth] verifyIdToken failed:", error);
@@ -222,6 +226,69 @@ async function startServer() {
       console.error("[MercadoPago Webhook] Error processing notification:", error);
     }
     res.status(200).send("OK");
+  });
+
+  // Webhook da Hotmart. Responde erro quando não consegue gravar, para a Hotmart reenviar.
+  app.post("/api/hotmart/webhook", async (req, res) => {
+    const productId = process.env.HOTMART_PRODUCT_ID;
+    if (!process.env.HOTMART_HOTTOK || !productId) {
+      console.error("[Hotmart] HOTMART_HOTTOK ou HOTMART_PRODUCT_ID não configurado.");
+      return res.sendStatus(503);
+    }
+    if (!isValidHottok(req.get("x-hotmart-hottok"), process.env.HOTMART_HOTTOK)) {
+      return res.sendStatus(401);
+    }
+
+    const action = parseHotmartEvent(req.body, productId);
+    if (action.type === "ignore") {
+      console.log(`[Hotmart] Ignorado: ${action.reason}`);
+      return res.sendStatus(200);
+    }
+
+    try {
+      const ref = adminDb.collection("hotmart_purchases").doc(action.email);
+      await adminDb.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        const transactions = applyHotmartAction(snap.data()?.transactions || {}, action);
+        tx.set(ref, { transactions, updatedAt: Timestamp.now() });
+      });
+      console.log(`[Hotmart] ${action.type} na transação ${action.transaction}`);
+      res.sendStatus(200);
+    } catch (error) {
+      console.error("[Hotmart] Falha ao gravar:", error);
+      res.sendStatus(500);
+    }
+  });
+
+  // Links de checkout da Hotmart, lidos em tempo de execução (não precisam de novo build).
+  app.get("/api/hotmart/links", (_req, res) => {
+    const valid = (v?: string) => (v && /^https:\/\//.test(v) ? v : null);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      mensal: valid(process.env.HOTMART_CHECKOUT_MENSAL),
+      anual: valid(process.env.HOTMART_CHECKOUT_ANUAL),
+    });
+  });
+
+  // Situação da assinatura do usuário logado (Mercado Pago ou Hotmart)
+  app.get("/api/access", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      let until = 0;
+      const mp = (await adminDb.collection("subscriptions").doc(req.uid!).get()).data();
+      if (mp?.status === "active" && mp.expiresAt) {
+        until = mp.expiresAt.toMillis();
+      }
+      // Compra na Hotmart é ligada pelo e-mail, por isso exige e-mail verificado.
+      if (req.email && req.emailVerified) {
+        const hm = (await adminDb.collection("hotmart_purchases").doc(req.email).get()).data();
+        until = Math.max(until, hotmartAccessUntil(hm?.transactions));
+      }
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ active: until > Date.now(), expiresAt: until || null });
+    } catch (error) {
+      console.error("[Access] Falha ao consultar assinatura:", error);
+      res.status(503).json({ error: "Não foi possível consultar a assinatura" });
+    }
   });
 
   // Confirm payment route
