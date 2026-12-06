@@ -6,15 +6,17 @@ import { truncateLargeFields } from '../lib/utils';
 import { auth, db } from '../firebase';
 import { doc, collection, getDocs, writeBatch, deleteDoc, setDoc } from 'firebase/firestore';
 import { CheckoutButton } from './CheckoutButton';
+import { HotmartButtons } from './HotmartButtons';
 
 interface TrialExpiredViewProps {
   onLogout: () => void;
+  onRefreshAccess: () => void;
   entries: any[];
   categories: any[];
   earningCategories: any[];
 }
 
-export default function TrialExpiredView({ onLogout, entries, categories, earningCategories }: TrialExpiredViewProps) {
+export default function TrialExpiredView({ onLogout, onRefreshAccess, entries, categories, earningCategories }: TrialExpiredViewProps) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [downloadBackup, setDownloadBackup] = useState(true);
@@ -125,6 +127,15 @@ export default function TrialExpiredView({ onLogout, entries, categories, earnin
             label="Assinar Agora"
             className="w-full bg-blue-600 text-white p-4 rounded-2xl font-black flex items-center justify-center gap-3 shadow-xl shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95 text-base"
           />
+
+          <HotmartButtons />
+
+          <button
+            onClick={onRefreshAccess}
+            className="w-full text-blue-700 font-bold text-sm p-2 hover:underline"
+          >
+            Já paguei, atualizar acesso
+          </button>
           
           <button 
             onClick={() => window.open('https://wa.me/5521972682614?text=Tenho+uma+duvida+sobre+o+app', '_blank')}

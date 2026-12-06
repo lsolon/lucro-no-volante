@@ -69,6 +69,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 
 import LandingPage from './components/LandingPage';
 import TrialExpiredView from './components/TrialExpiredView';
+import { useSubscription } from './lib/useSubscription';
 import Dashboard from './components/Dashboard';
 import DashboardGraphics from './components/DashboardGraphics';
 import EntryForm from './components/EntryForm';
@@ -1159,6 +1160,8 @@ export default function App() {
     }
   }, [user, isDemo, handleCloseTutorial]);
 
+  const { isSubscriber, isChecking, refresh: refreshSubscription } = useSubscription(isDemo ? null : user);
+
   const isTrialExpired = useMemo(() => {
     // Admin bypass
     if (user?.email === 'leandrosolon@gmail.com') return false;
@@ -1193,8 +1196,16 @@ export default function App() {
     return <LandingPage onLogin={handleLogin} onDemo={() => startDemo(true)} error={authError} />;
   }
 
-  if (isTrialExpired) {
+  if (isTrialExpired && !isSubscriber) {
+    if (isChecking) {
+      return (
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        </div>
+      );
+    }
     return <TrialExpiredView 
+      onRefreshAccess={refreshSubscription}
       onLogout={handleLogout} 
       entries={state.entries} 
       categories={state.categories} 
