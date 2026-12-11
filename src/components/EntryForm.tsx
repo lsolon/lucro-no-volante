@@ -41,7 +41,7 @@ import { Entry, EntryType, Category, FixedCost, PlatformEarningDetail } from '..
 import { getCategoryStyle } from '../lib/category-styles';
 import { GAS_STATIONS } from '../constants';
 import { extractInvoiceDataFromImage, extractInvoiceDataFromText } from '../services/geminiService';
-import { calculateEmptyTankCycle, calculateCumulativeEmptyTankCycle } from '../lib/fuel-calculator';
+import { calculateEmptyTankCycle, calculateCumulativeEmptyTankCycle, estimateRangeKm } from '../lib/fuel-calculator';
 import { Sparkles, Loader2, Wand2 } from 'lucide-react';
 import { authFetch } from '../lib/api';
 
@@ -704,6 +704,13 @@ export default function EntryForm({
       categories
     );
   }, [isAbastecimento, km, data, quantidade, valor, combustivel, tanqueVazio, categoriaId, entries, categories, initialData?.id]);
+
+  const rangeEstimate = useMemo(() => {
+    if (!isAbastecimento || !quantidade) return null;
+    const qtd = Number(quantidade.toString().replace(',', '.'));
+    if (isNaN(qtd) || qtd <= 0) return null;
+    return estimateRangeKm(qtd, combustivel, entries.filter(e => !initialData?.id || e.id !== initialData.id), categories);
+  }, [isAbastecimento, quantidade, combustivel, entries, categories, initialData?.id]);
 
   const cumulativeEmptyTankCyclePreview = useMemo(() => {
     if (!isAbastecimento || !km || !tanqueVazio) return null;
@@ -2006,6 +2013,27 @@ export default function EntryForm({
             </div>
           );
         })()}
+
+        {/* Autonomia estimada com o abastecimento */}
+        {isAbastecimento && rangeEstimate && (
+          <div className="bg-emerald-600 p-4 rounded-2xl flex justify-between items-center shadow-lg shadow-emerald-100 border border-emerald-500">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-white/20 rounded-lg">
+                <Navigation className="text-white" size={18} />
+              </div>
+              <div>
+                <h4 className="text-xs font-black uppercase tracking-wider text-emerald-100">Autonomia Estimada</h4>
+                <p className="text-[11px] text-emerald-100/90 font-medium">
+                  {String(quantidade).replace('.', ',')} {rangeEstimate.unit} de {rangeEstimate.combustivel} × {rangeEstimate.mediaConsumo.toFixed(2).replace('.', ',')} km/{rangeEstimate.unit}
+                </p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-xl font-black text-white">≈ {Math.round(rangeEstimate.autonomiaKm).toLocaleString('pt-BR')} km</p>
+              <p className="text-[9px] text-emerald-100/80 font-medium">média de {rangeEstimate.ciclosUsados} {rangeEstimate.ciclosUsados === 1 ? 'ciclo' : 'ciclos'}</p>
+            </div>
+          </div>
+        )}
 
         {/* Marco Zero de Tanque Vazio */}
         {isAbastecimento && tanqueVazio && emptyTankCyclePreview?.isFirstEmptyTank && (

@@ -445,3 +445,44 @@ export function getAllEmptyTankCycles(entries: Entry[], categories: Category[] =
     mediasPorCombustivel
   };
 }
+
+export interface RangeEstimate {
+  autonomiaKm: number;
+  mediaConsumo: number;
+  unit: string;
+  combustivel: string;
+  baseKm: number;
+  ciclosUsados: number;
+}
+
+/**
+ * Estima quantos km dá para rodar com a quantidade abastecida, usando a
+ * média real (km por L ou m³) medida nos ciclos de tanque vazio do mesmo combustível.
+ * Retorna null se ainda não houver média confiável para o combustível.
+ */
+export function estimateRangeKm(
+  quantidade: number,
+  combustivel: string | undefined,
+  entries: Entry[],
+  categories: Category[] = []
+): RangeEstimate | null {
+  if (!quantidade || quantidade <= 0 || !combustivel) return null;
+
+  const { cycles, mediasPorCombustivel } = getAllEmptyTankCycles(entries, categories);
+  const key = Object.keys(mediasPorCombustivel).find(
+    k => k.toLowerCase().trim() === combustivel.toLowerCase().trim()
+  );
+  if (!key) return null;
+
+  const media = mediasPorCombustivel[key].media;
+  if (!media || media <= 0) return null;
+
+  return {
+    autonomiaKm: quantidade * media,
+    mediaConsumo: media,
+    unit: combustivel.toLowerCase().includes('gnv') ? 'm³' : 'L',
+    combustivel,
+    baseKm: mediasPorCombustivel[key].totalKm,
+    ciclosUsados: cycles.filter(c => c.combustivel?.toLowerCase().trim() === key.toLowerCase().trim()).length
+  };
+}
