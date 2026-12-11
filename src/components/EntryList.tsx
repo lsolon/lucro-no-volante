@@ -39,7 +39,7 @@ import {
 import { cn, parseEntryDate, formatTimeToHHMM, formatNumberBR, formatDateBR, getEntryDateTimeSortKey } from '../lib/utils';
 import { Entry, Category } from '../types';
 import { getCategoryStyle } from '../lib/category-styles';
-import { calculateEmptyTankCycle, calculateCumulativeEmptyTankCycle } from '../lib/fuel-calculator';
+import { calculateEmptyTankCycle, calculateCumulativeEmptyTankCycle, estimateRangeKm } from '../lib/fuel-calculator';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface EntryListProps {
@@ -421,6 +421,9 @@ export default function EntryList({ entries, categories, earningCategories, refu
                 {category?.nome.toLowerCase() === 'abastecimento' && (entry.combustivel || entry.quantidade || entry.bandeiraPosto || entry.tanqueVazio) && (() => {
                   const cycle = entry.tanqueVazio ? calculateEmptyTankCycle(entry, entries, categories) : null;
                   const fuelUnit = entry.combustivel?.toLowerCase().includes('gnv') ? 'm³' : 'L';
+                  const range = entry.quantidade
+                    ? estimateRangeKm(entry.quantidade, entry.combustivel, entries.filter(e => e.id !== entry.id), categories)
+                    : null;
                   return (
                     <div className="mt-2 space-y-2">
                       <div className="flex flex-wrap gap-2">
@@ -442,6 +445,11 @@ export default function EntryList({ entries, categories, earningCategories, refu
                         {entry.valorUnitario && (
                           <span className="px-2 py-0.5 bg-slate-50 text-slate-600 rounded-lg text-[10px] font-bold uppercase tracking-wider border border-slate-100">
                             {formatCurrency(entry.valorUnitario)}/un
+                          </span>
+                        )}
+                        {range && (
+                          <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-lg text-[10px] font-bold uppercase tracking-wider border border-emerald-200">
+                            ≈ {formatNumberBR(Math.round(range.autonomiaKm))} km de autonomia
                           </span>
                         )}
                         {entry.tanqueVazio && (
