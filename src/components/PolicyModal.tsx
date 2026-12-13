@@ -45,7 +45,7 @@ export function PolicyModal({ isOpen, onClose, type }: PolicyModalProps) {
                   <p>A permissão de localização (GPS) é opcional e utilizada exclusivamente para a marcação de postos e consulta de preços no Mapa de Combustível. Não realizamos rastreamento contínuo em segundo plano e não compartilhamos sua localização com terceiros.</p>
                   
                   <p><strong>5. Seus Direitos e Exclusão de Dados</strong></p>
-                  <p>Você é o único titular de suas informações. A qualquer momento, você pode solicitar a consulta, retificação, exportação ou exclusão definitiva de sua conta e de todos os dados armazenados enviando uma mensagem para <strong>contato@routinetech.com.br</strong>.</p>
+                  <p>Você é o único titular de suas informações. A qualquer momento, você pode solicitar a consulta, retificação, exportação ou exclusão definitiva de sua conta e de todos os dados armazenados enviando uma mensagem para <strong>contato@approutinetech.com.br</strong>.</p>
                 </div>
               ) : (
                 <div className="space-y-4 text-slate-600 text-sm leading-relaxed">
@@ -68,7 +68,7 @@ export function PolicyModal({ isOpen, onClose, type }: PolicyModalProps) {
                   <p>O LucroNoVolante é uma ferramenta tecnológica de organização, cálculo e gestão financeira pessoal. O aplicativo não presta serviços de consultoria contábil, fiscal ou tributária e não substitui o trabalho ou aconselhamento de um contador profissional.</p>
                   
                   <p><strong>7. Contato e Atendimento</strong></p>
-                  <p>Para suporte, dúvidas, cancelamentos ou solicitações sobre estes termos, entre em contato pelo e-mail <strong>contato@routinetech.com.br</strong> (App Routine Tech).</p>
+                  <p>Para suporte, dúvidas, cancelamentos ou solicitações sobre estes termos, entre em contato pelo e-mail <strong>contato@approutinetech.com.br</strong> (App Routine Tech).</p>
                 </div>
               )}
             </div>

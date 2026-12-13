@@ -983,8 +983,8 @@ export default function SettingsView({
                 Dúvidas, sugestões ou encontrou algum problema no aplicativo? Entre em contato conosco via e-mail.
               </p>
               <div className="flex p-4 bg-slate-50 border border-slate-100 rounded-2xl items-center justify-between">
-                <span className="font-bold text-slate-700 text-sm">contato@routinetech.com.br</span>
-                <a href="mailto:contato@routinetech.com.br" className="text-blue-600 font-bold text-sm bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100 hover:bg-blue-100 transition-all">
+                <span className="font-bold text-slate-700 text-sm">contato@approutinetech.com.br</span>
+                <a href="mailto:contato@approutinetech.com.br" className="text-blue-600 font-bold text-sm bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100 hover:bg-blue-100 transition-all">
                   Enviar E-mail
                 </a>
               </div>

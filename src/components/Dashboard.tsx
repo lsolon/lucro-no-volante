@@ -1081,8 +1081,8 @@ export default function Dashboard({
           <div className="text-[10px] text-white/50">
             Cálculo tributário disponível abaixo.
           </div>
-          <a href="mailto:contato@routinetech.com.br" className="text-xs font-bold text-blue-200 hover:text-white transition-colors flex items-center gap-1">
-            Dúvidas/Suporte: contato@routinetech.com.br
+          <a href="mailto:contato@approutinetech.com.br" className="text-xs font-bold text-blue-200 hover:text-white transition-colors flex items-center gap-1">
+            Dúvidas/Suporte: contato@approutinetech.com.br
           </a>
         </div>
       </div>

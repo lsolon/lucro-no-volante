@@ -441,7 +441,7 @@ export default function LandingPage({ onLogin, onDemo, error }: LandingPageProps
               © 2026 LucroNoVolante. Todos os direitos reservados.
             </p>
             <p className="text-slate-500 text-xs font-medium mt-1">
-              App Routine Tech · <a href="mailto:contato@routinetech.com.br" className="underline hover:text-blue-600 transition-colors">contato@routinetech.com.br</a>
+              App Routine Tech · <a href="mailto:contato@approutinetech.com.br" className="underline hover:text-blue-600 transition-colors">contato@approutinetech.com.br</a>
             </p>
           </div>
           <div className="flex gap-6">
