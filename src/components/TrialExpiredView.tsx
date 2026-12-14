@@ -4,7 +4,9 @@ import { ShieldAlert, CreditCard, MessageCircle, LogOut, Download, AlertTriangle
 import * as XLSX from 'xlsx';
 import { truncateLargeFields } from '../lib/utils';
 import { auth, db } from '../firebase';
-import { doc, collection, getDocs, writeBatch, deleteDoc, setDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
+import { deleteMyAccount } from '../lib/accountData';
+import { DataRights } from './DataRights';
 import { CheckoutButton } from './CheckoutButton';
 import { HotmartButtons } from './HotmartButtons';
 
@@ -74,24 +76,7 @@ export default function TrialExpiredView({ onLogout, onRefreshAccess, entries, c
         XLSX.writeFile(workbook, `LucroNoVolante_Backup_${new Date().toISOString().split('T')[0]}.xlsx`);
       }
 
-      // Delete user's entries in Firestore
-      const entriesRef = collection(db, 'users', user.uid, 'entries');
-      const snapshot = await getDocs(entriesRef);
-      
-      const batch = writeBatch(db);
-      snapshot.docs.forEach(d => {
-        batch.delete(d.ref);
-      });
-      await batch.commit();
-
-      // Delete user settings
-      await deleteDoc(doc(db, 'users', user.uid));
-      
-      try {
-         await user.delete();
-      } catch (err) {
-         console.error('Failed to delete auth user directly:', err);
-      }
+      await deleteMyAccount(user);
       
       onLogout();
       
@@ -153,6 +138,8 @@ export default function TrialExpiredView({ onLogout, onRefreshAccess, entries, c
             Sair da Conta
           </button>
         </div>
+
+        <div className="mt-6"><DataRights allowDelete={false} /></div>
 
         <button
           onClick={() => setShowDeleteModal(true)}

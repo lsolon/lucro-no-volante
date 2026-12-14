@@ -62,7 +62,7 @@ import {
 } from 'firebase/firestore';
 
 import { handleFirestoreError, OperationType } from './lib/firestore-errors';
-import ReactGA from 'react-ga4';
+import { trackPage } from './lib/analytics';
 import { trackVisit, getGlobalStats } from './services/statsService';
 import { GlobalStats } from './types';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -205,25 +205,10 @@ export default function App() {
     }
   }, [state.appConfig?.publishedVersion, state.isConfigLoaded, user]);
 
-  // Initialize GA once
+  // Registra as telas visitadas (só envia algo com o aceite de estatísticas)
   useEffect(() => {
-    const gaId = import.meta.env.VITE_GA_ID || 'G-H0GPB9JDNC';
-    if (gaId) {
-      ReactGA.initialize(gaId);
-      ReactGA.send({ hitType: "pageview", page: window.location.pathname });
-    }
-  }, []);
-
-  // Track Tab Changes
-  useEffect(() => {
-    const gaId = import.meta.env.VITE_GA_ID || 'G-H0GPB9JDNC';
-    if (gaId && isAuthReady) {
-      ReactGA.send({ 
-        hitType: "pageview", 
-        page: user ? `/${activeTab}` : '/landing',
-        title: user ? (activeTab.charAt(0).toUpperCase() + activeTab.slice(1)) : 'Home'
-      });
-    }
+    if (!isAuthReady) return;
+    trackPage(user ? `/${activeTab}` : '/landing', user ? (activeTab.charAt(0).toUpperCase() + activeTab.slice(1)) : 'Home');
   }, [activeTab, user, isAuthReady]);
   // Auth Listener
   useEffect(() => {

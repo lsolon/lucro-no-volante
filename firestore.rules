@@ -157,7 +157,9 @@ service cloud.firestore {
     }
 
     match /public_bookings/{token} {
-      allow read: if true;
+      allow get: if true;
+      // listar só as próprias reservas (antes qualquer pessoa listava todas)
+      allow list: if isAuthenticated() && (resource.data.driverUid == request.auth.uid || isAdmin());
       allow create: if isAuthenticated() && (request.auth.uid == request.resource.data.driverUid || isAdmin());
       allow update: if (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                           'acceptedTerms', 'acceptedTermsAt',
@@ -186,6 +188,24 @@ service cloud.firestore {
 
     match /backlog/{itemId} {
       allow read, write: if isAdmin();
+    }
+
+    // Aceite dos termos (um por versão). Não pode ser apagado; só a escolha de marketing muda.
+    match /consent_records/{recordId} {
+      // o dono também pode consultar um registro que ainda não existe
+      allow get: if isAuthenticated() && recordId.split('_')[0] == request.auth.uid;
+      allow create: if isAuthenticated()
+        && hasOnlyAllowedFields(['userId', 'version', 'ageGroup', 'guardianName', 'guardianEmail', 'marketing', 'acceptedAt'])
+        && request.resource.data.userId == request.auth.uid
+        && recordId == request.auth.uid + '_' + request.resource.data.version
+        && request.resource.data.ageGroup in ['crianca', 'adolescente', 'adulto']
+        && (request.resource.data.ageGroup == 'adulto'
+            || (request.resource.data.guardianName.size() > 0 && request.resource.data.guardianEmail.size() > 0))
+        && request.resource.data.marketing is bool
+        && request.resource.data.acceptedAt == request.time;
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marketing', 'marketingUpdatedAt'])
+        && request.resource.data.marketing is bool;
     }
 
     match /test/connection {

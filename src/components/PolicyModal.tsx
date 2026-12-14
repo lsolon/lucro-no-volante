@@ -32,43 +32,52 @@ export function PolicyModal({ isOpen, onClose, type }: PolicyModalProps) {
             <div className="border-t-4 border-blue-600 pt-6">
               {type === 'privacy' ? (
                 <div className="space-y-4 text-slate-600 text-sm leading-relaxed">
-                  <p><strong>1. Introdução e Conformidade LGPD</strong></p>
-                  <p>No LucroNoVolante, levamos a sério a sua privacidade e a segurança dos seus dados pessoais, em estrita conformidade com a Lei Geral de Proteção de Dados (LGPD - Lei nº 13.709/2018).</p>
-                  
-                  <p><strong>2. Armazenamento Seguro na Nuvem (Firebase / Google Cloud)</strong></p>
-                  <p>Os seus registros financeiros, metas e informações de perfil são armazenados com segurança e criptografia na infraestrutura do Firebase (Google Cloud), garantindo proteção, integridade e alta disponibilidade dos dados.</p>
-                  
-                  <p><strong>3. Processamento de Pagamentos (Mercado Pago)</strong></p>
-                  <p>Todas as transações e assinaturas são processadas com segurança pela plataforma do Mercado Pago. O LucroNoVolante não tem acesso e não armazena números de cartões de crédito ou dados bancários sensíveis.</p>
-                  
-                  <p><strong>4. Uso de Localização Geográfica</strong></p>
-                  <p>A permissão de localização (GPS) é opcional e utilizada exclusivamente para a marcação de postos e consulta de preços no Mapa de Combustível. Não realizamos rastreamento contínuo em segundo plano e não compartilhamos sua localização com terceiros.</p>
-                  
-                  <p><strong>5. Seus Direitos e Exclusão de Dados</strong></p>
-                  <p>Você é o único titular de suas informações. A qualquer momento, você pode solicitar a consulta, retificação, exportação ou exclusão definitiva de sua conta e de todos os dados armazenados enviando uma mensagem para <strong>contato@approutinetech.com.br</strong>.</p>
+                  <p><strong>1. Quem cuida dos seus dados</strong></p>
+                  <p>Atualizada em 13 de dezembro de 2026. O LucroNoVolante é mantido pela App Routine Tech, controladora dos dados conforme a LGPD (Lei nº 13.709/2018). Contato de privacidade: <strong>contato@approutinetech.com.br</strong>.</p>
+
+                  <p><strong>2. O que coletamos</strong></p>
+                  <p>Do login com Google: nome e e-mail. Do uso do app: os ganhos, despesas, quilometragem, metas, manutenções, observações e fotos de comprovantes que você registrar, além da data do último acesso e da quantidade de acessos. Do aceite: faixa de idade, data, versão e, para menores de 18 anos, nome e e-mail do responsável.</p>
+
+                  <p><strong>3. Localização</strong></p>
+                  <p>É opcional e só é lida quando você toca para obtê-la. As coordenadas ficam salvas no lançamento e são enviadas ao serviço de mapas Yandex para desenhar a miniatura do mapa. O Mapa de Combustível também consulta provedores de mapas (OpenStreetMap e Esri). Não fazemos rastreamento em segundo plano.</p>
+
+                  <p><strong>4. Para que usamos</strong></p>
+                  <p>Para prestar o serviço que você pediu, controlar o teste grátis e a assinatura, dar suporte e cumprir obrigações legais. Não vendemos seus dados e não os usamos para treinar inteligência artificial. E-mails de novidades só com a sua autorização, que pode ser retirada a qualquer momento.</p>
+
+                  <p><strong>5. Empresas que recebem dados</strong></p>
+                  <p>Google (Firebase, Google Cloud e, se você aceitar, Google Analytics), Mercado Pago e Hotmart (pagamentos), Yandex, OpenStreetMap e Esri (mapas), unpkg (arquivos do mapa) e, se você usar a integração, Google AppSheet. Algumas processam dados fora do Brasil.</p>
+
+                  <p><strong>6. Estatísticas e armazenamento no aparelho</strong></p>
+                  <p>O Google Analytics só é carregado se você aceitar. O app guarda no seu aparelho o que é necessário para funcionar, como a sessão de login e uma cópia dos lançamentos para uso sem internet.</p>
+
+                  <p><strong>7. Seus direitos</strong></p>
+                  <p>Em Ajustes você pode baixar seus dados, mudar as escolhas e excluir a conta. Também pode pedir acesso, correção ou exclusão por <strong>contato@approutinetech.com.br</strong>. Depois da exclusão mantemos o registro do aceite, o registro do teste grátis (para evitar repetição) e os registros de pagamento, pelo tempo que a lei exigir.</p>
+
+                  <p><strong>8. Segurança e incidentes</strong></p>
+                  <p>O acesso aos dados é restrito à sua conta. Nenhum sistema é totalmente imune: se houver um incidente com risco relevante, avisaremos você e a Autoridade Nacional de Proteção de Dados (ANPD).</p>
                 </div>
               ) : (
                 <div className="space-y-4 text-slate-600 text-sm leading-relaxed">
                   <p><strong>1. Aceitação dos Termos</strong></p>
-                  <p>Ao utilizar o aplicativo LucroNoVolante, você declara estar de acordo com estes Termos de Uso.</p>
-                  
-                  <p><strong>2. Assinatura Anual e Valores</strong></p>
-                  <p>O aplicativo opera no modelo de assinatura anual no valor de R$ 97,00 (equivalente a cerca de R$ 8,08/mês) ou, pela Hotmart, nos planos mensal e anual com os valores exibidos no checkout, oferecendo período de teste gratuito de 30 dias para novos usuários.</p>
-                  
-                  <p><strong>3. Cancelamento a Qualquer Momento</strong></p>
-                  <p>Você pode cancelar sua assinatura a qualquer momento diretamente pelo app ou pelo suporte, sem multas, carências ou taxas de rescisão.</p>
-                  
-                  <p><strong>4. Direito de Arrependimento de 7 Dias (Art. 49 do CDC)</strong></p>
-                  <p>Em conformidade com o artigo 49 do Código de Defesa do Consumidor (Lei nº 8.078/1990), você tem até 7 (sete) dias corridos após a contratação para exercer o direito de arrependimento, com reembolso integral de quaisquer valores eventualmente pagos.</p>
-                  
-                  <p><strong>5. Processamento Seguro dos Pagamentos</strong></p>
-                  <p>Todos os pagamentos e renovações são processados pelas plataformas parceiras Mercado Pago ou Hotmart, garantindo conformidade e segurança bancária.</p>
-                  
-                  <p><strong>6. Limitação de Responsabilidade</strong></p>
-                  <p>O LucroNoVolante é uma ferramenta tecnológica de organização, cálculo e gestão financeira pessoal. O aplicativo não presta serviços de consultoria contábil, fiscal ou tributária e não substitui o trabalho ou aconselhamento de um contador profissional.</p>
-                  
-                  <p><strong>7. Contato e Atendimento</strong></p>
-                  <p>Para suporte, dúvidas, cancelamentos ou solicitações sobre estes termos, entre em contato pelo e-mail <strong>contato@approutinetech.com.br</strong> (App Routine Tech).</p>
+                  <p>Atualizados em 13 de dezembro de 2026. Para usar o app é preciso aceitar estes Termos e a Política de Privacidade. Menores de 18 anos só podem usar com autorização do responsável.</p>
+
+                  <p><strong>2. Planos e Valores</strong></p>
+                  <p>O teste grátis dura 30 dias. Depois dele há o plano anual de R$ 97,00 pelo Mercado Pago ou os planos mensal e anual pela Hotmart, com os valores exibidos no checkout.</p>
+
+                  <p><strong>3. Renovação e Cancelamento</strong></p>
+                  <p>O pagamento pelo Mercado Pago é único e não renova sozinho. As assinaturas pela Hotmart <strong>renovam automaticamente</strong> a cada mês ou ano até serem canceladas, o que pode ser feito na própria Hotmart ou pelo suporte, sem multa. O acesso continua até o fim do período já pago.</p>
+
+                  <p><strong>4. Arrependimento em 7 dias e Reembolso</strong></p>
+                  <p>Você pode desistir em até 7 dias corridos após a contratação, com reembolso integral (art. 49 do Código de Defesa do Consumidor). Peça por <strong>contato@approutinetech.com.br</strong> ou, nas compras pela Hotmart, também pela plataforma.</p>
+
+                  <p><strong>5. O que o app é</strong></p>
+                  <p>Ferramenta de organização e cálculo financeiro pessoal. Os resultados dependem do que você registra. Não é consultoria contábil, fiscal ou tributária, não promete ganhos e pode ficar indisponível para manutenção ou por falhas de terceiros.</p>
+
+                  <p><strong>6. Denúncia e direitos autorais</strong></p>
+                  <p>Para denunciar conteúdo ou uso indevido de obra protegida, escreva para <strong>contato@approutinetech.com.br</strong> informando o que é e onde está.</p>
+
+                  <p><strong>7. Contato</strong></p>
+                  <p>Suporte, dúvidas e cancelamentos: <strong>contato@approutinetech.com.br</strong> (App Routine Tech).</p>
                 </div>
               )}
             </div>

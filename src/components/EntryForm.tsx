@@ -268,12 +268,8 @@ export default function EntryForm({
     }
   }, [isKmDisabled]);
 
-  // Auto-get location if category supports it
+  // A localização só é lida quando a pessoa toca em "Obter Agora"
   useEffect(() => {
-    if (hasLocation && !location && !isGettingLocation) {
-      handleGetLocation();
-    }
-    
     if (tipo === 'Despesa') {
       setIsMaintenanceItem(isMaintenance || isTrocaOleo);
     } else {

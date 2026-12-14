@@ -1,13 +1,18 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import { ConsentGate } from './components/ConsentGate.tsx';
+import { CookieBanner } from './components/CookieBanner.tsx';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
 import './index.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <ConsentGate>
+        <App />
+      </ConsentGate>
+      <CookieBanner />
     </ErrorBoundary>
   </StrictMode>,
 );

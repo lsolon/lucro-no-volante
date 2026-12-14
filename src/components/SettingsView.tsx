@@ -48,6 +48,7 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 import PWAInstallButton from './PWAInstallButton';
 import { PolicyModal } from './PolicyModal';
+import { DataRights } from './DataRights';
 
 interface SettingsViewProps {
   fixedCosts: FixedCost[];
@@ -972,6 +973,8 @@ export default function SettingsView({
                 )}
               </div>
             </div>
+            <DataRights />
+
             <div className="pt-6 border-t border-slate-100 space-y-4">
               <div className="flex items-center gap-3 mb-2">
                 <div className="p-2 bg-slate-50 rounded-xl">
