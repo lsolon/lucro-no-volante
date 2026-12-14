@@ -31,10 +31,7 @@ jobs:
             set -e
             cd /home/ubuntu/lucronovolante
 
-            echo "VITE_APPSHEET_APP_ID=${{ secrets.VITE_APPSHEET_APP_ID }}" > .env
-            echo "VITE_APPSHEET_ACCESS_KEY=${{ secrets.VITE_APPSHEET_ACCESS_KEY }}" >> .env
-            echo "VITE_APPSHEET_TABLE_NAME=${{ secrets.VITE_APPSHEET_TABLE_NAME }}" >> .env
-            echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" >> .env
+            echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" > .env
 
             echo "HOTMART_HOTTOK=${{ secrets.HOTMART_HOTTOK }}" >> .env
             echo "HOTMART_PRODUCT_ID=${{ secrets.HOTMART_PRODUCT_ID }}" >> .env

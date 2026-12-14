@@ -62,19 +62,6 @@ export interface Entry {
   garantiaMeses?: number;
 }
 
-export interface AppSheetMapping {
-  data: string;
-  tipo: string;
-  valor: string;
-  categoria: string;
-  km: string;
-  obs: string;
-  posto: string;
-  combustivel: string;
-  quantidade: string;
-  valorUnitario: string;
-}
-
 export interface MaintenanceInterval {
   id: string;
   item: string;
@@ -290,7 +277,6 @@ export interface AppState {
   combustivelPrincipal?: string;
   maintenanceIntervals: MaintenanceInterval[];
   trialStartDate?: string;
-  appSheetMapping?: AppSheetMapping;
   hasSeenTutorial?: boolean;
   tutorialOptOut?: boolean;
   role?: 'admin' | 'user';

@@ -41,7 +41,7 @@ O aplicativo LucroNoVolante (lucronovolante.app.br) ajuda motoristas a:
 1. Calcular o lucro real (Ganhos - Custos Fixos - Gastos de Rua).
 2. Bater metas diárias inteligentes (que incluem reserva de emergência).
 3. Controlar manutenção preventiva (óleo, pneus, etc).
-4. Sincronizar dados com AppSheet e Excel.
+4. Importar e exportar dados em Excel.
 
 Telas Principais para Divulgação:
 - Tela de Dashboard: Mostra o "Lucro Real do Mês", "Saldo Livre", "Meta Diária" e "Burden" (custo fixo por dia). É a tela mais importante.

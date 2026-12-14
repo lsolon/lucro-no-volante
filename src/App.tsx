@@ -34,7 +34,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { format, startOfMonth, endOfMonth, isWithinInterval, parseISO, startOfDay, endOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn, cleanObject, parseEntryDate, truncateLargeFields, getEntryDateTimeSortKey } from './lib/utils';
-import { Entry, FixedCost, Category, AppState, AppSheetMapping, MaintenanceInterval } from './types';
+import { Entry, FixedCost, Category, AppState, MaintenanceInterval } from './types';
 import { DEFAULT_CATEGORIES, DEFAULT_FIXED_COSTS, DEFAULT_EARNING_CATEGORIES, DEFAULT_MAINTENANCE_INTERVALS, DEFAULT_REFUND_CATEGORIES } from './constants';
 
 // Firebase
@@ -361,7 +361,6 @@ export default function App() {
           combustivelPrincipal: data.combustivelPrincipal || undefined,
           maintenanceIntervals: mergedIntervals,
           trialStartDate: trialStart,
-          appSheetMapping: data.appSheetMapping,
           hasSeenTutorial: data.hasSeenTutorial ?? false,
           tutorialOptOut: data.tutorialOptOut ?? false
         }));
@@ -991,20 +990,6 @@ export default function App() {
     }
   }, [user, isDemo]);
 
-  const handleUpdateAppSheetMapping = useCallback(async (mapping: AppSheetMapping) => {
-    if (!user) return;
-    if (isDemo) {
-      setState(prev => ({ ...prev, appSheetMapping: mapping }));
-      return;
-    }
-    try {
-      const userDocRef = doc(db, 'users', user.uid);
-      await setDoc(userDocRef, cleanObject({ appSheetMapping: mapping }), { merge: true });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
-    }
-  }, [user, isDemo]);
-
   const handleUpdateTargetKm = useCallback(async (km: number) => {
     if (!user) return;
     if (isDemo) {
@@ -1423,8 +1408,6 @@ export default function App() {
                 onUpdateEntries={handleUpdateEntries}
                 categories={state.categories}
                 onUpdateCategories={handleUpdateCategories}
-                appSheetMapping={state.appSheetMapping}
-                onUpdateAppSheetMapping={handleUpdateAppSheetMapping}
                 targetKm={state.targetKm}
                 onUpdateTargetKm={handleUpdateTargetKm}
                 currentKm={state.currentKm}

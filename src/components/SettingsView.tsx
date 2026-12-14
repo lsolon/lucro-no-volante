@@ -36,9 +36,8 @@ import * as XLSX from 'xlsx';
 import { format, addMonths } from 'date-fns';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, truncateLargeFields } from '../lib/utils';
-import { FixedCost, Category, Entry, EntryType, AppSheetMapping, MaintenanceInterval, AppConfig, GlobalStats } from '../types';
+import { FixedCost, Category, Entry, EntryType, MaintenanceInterval, AppConfig, GlobalStats } from '../types';
 import { getCategoryStyle } from '../lib/category-styles';
-import { fetchAppSheetData, mapAppSheetToEntry, addRowsToAppSheet, mapEntryToAppSheet } from '../services/appsheetService';
 import { getGlobalStats, getAllUsers, updateUserTrial } from '../services/statsService';
 import AIVideoStudio from './AIVideoStudio';
 import MarketingFlyer from './MarketingFlyer';
@@ -61,8 +60,6 @@ interface SettingsViewProps {
   onUpdateEntries: (entries: Entry[]) => void;
   categories: Category[];
   onUpdateCategories: (categories: Category[]) => void;
-  appSheetMapping?: AppSheetMapping;
-  onUpdateAppSheetMapping: (mapping: AppSheetMapping) => void;
   targetKm: number;
   onUpdateTargetKm: (km: number) => void;
   currentKm: number;
@@ -95,8 +92,6 @@ export default function SettingsView({
   onUpdateEntries,
   categories,
   onUpdateCategories,
-  appSheetMapping,
-  onUpdateAppSheetMapping,
   targetKm,
   onUpdateTargetKm,
   currentKm,
@@ -119,136 +114,11 @@ export default function SettingsView({
   const [pendingImport, setPendingImport] = useState<Entry[] | null>(null);
   const [isConfirmingClear, setIsConfirmingClear] = useState(false);
   const [modalType, setModalType] = useState<'terms' | 'privacy' | null>(null);
-  const [isSyncingAppSheet, setIsSyncingAppSheet] = useState(false);
-  const [isPushingToAppSheet, setIsPushingToAppSheet] = useState(false);
-  const [isTestingConnection, setIsTestingConnection] = useState(false);
-  const [isMappingOpen, setIsMappingOpen] = useState(false);
   const [isFlyerOpen, setIsFlyerOpen] = useState(false);
-  const [appSheetColumns, setAppSheetColumns] = useState<string[]>([]);
-  const [isFetchingColumns, setIsFetchingColumns] = useState(false);
-  const [localMapping, setLocalMapping] = useState<Partial<AppSheetMapping>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [exportType, setExportType] = useState<'all' | 'Ganhos' | 'Despesa'>('all');
   const [exportCategoryId, setExportCategoryId] = useState<string>('all');
-
-  const currentMapping: AppSheetMapping = {
-    data: localMapping.data ?? appSheetMapping?.data ?? '',
-    tipo: localMapping.tipo ?? appSheetMapping?.tipo ?? '',
-    valor: localMapping.valor ?? appSheetMapping?.valor ?? '',
-    categoria: localMapping.categoria ?? appSheetMapping?.categoria ?? '',
-    km: localMapping.km ?? appSheetMapping?.km ?? '',
-    obs: localMapping.obs ?? appSheetMapping?.obs ?? '',
-    posto: localMapping.posto ?? appSheetMapping?.posto ?? '',
-    combustivel: localMapping.combustivel ?? appSheetMapping?.combustivel ?? '',
-    quantidade: localMapping.quantidade ?? appSheetMapping?.quantidade ?? '',
-    valorUnitario: localMapping.valorUnitario ?? appSheetMapping?.valorUnitario ?? ''
-  };
-
-  const handleFetchColumns = async () => {
-    setIsFetchingColumns(true);
-    try {
-      const rows = await fetchAppSheetData();
-      if (rows.length > 0) {
-        setAppSheetColumns(Object.keys(rows[0]));
-        setIsMappingOpen(true);
-      } else {
-        setImportStatus({ success: false, message: 'Nenhum dado encontrado para extrair colunas.' });
-      }
-    } catch (error) {
-      setImportStatus({ success: false, message: error instanceof Error ? error.message : 'Erro ao buscar colunas.' });
-    } finally {
-      setIsFetchingColumns(false);
-    }
-  };
-
-  const handleUpdateMapping = (field: keyof AppSheetMapping, value: string) => {
-    const newMapping = {
-      ...currentMapping,
-      [field]: value
-    };
-    setLocalMapping(prev => ({ ...prev, [field]: value }));
-    onUpdateAppSheetMapping(newMapping);
-  };
-
-  const isAppSheetConfigured = !!(
-    (import.meta as any).env?.VITE_APPSHEET_APP_ID &&
-    (import.meta as any).env?.VITE_APPSHEET_ACCESS_KEY &&
-    (import.meta as any).env?.VITE_APPSHEET_TABLE_NAME
-  );
-
-  const handleTestConnection = async () => {
-    setIsTestingConnection(true);
-    setImportStatus(null);
-    try {
-      await fetchAppSheetData();
-      setImportStatus({ success: true, message: 'Conexão com AppSheet estabelecida com sucesso! O app está pronto para sincronizar.' });
-    } catch (error) {
-      setImportStatus({ 
-        success: false, 
-        message: error instanceof Error ? error.message : 'Falha na conexão com AppSheet.' 
-      });
-    } finally {
-      setIsTestingConnection(false);
-    }
-  };
-
-  const handleSyncAppSheet = async () => {
-    setIsSyncingAppSheet(true);
-    setImportStatus(null);
-    try {
-      const rows = await fetchAppSheetData();
-      if (rows.length === 0) {
-        setImportStatus({ success: true, message: 'Nenhum dado encontrado no AppSheet.' });
-        setIsSyncingAppSheet(false);
-        return;
-      }
-
-      const importedEntries: Entry[] = rows.map(row => ({
-        id: crypto.randomUUID?.() || Math.random().toString(36).substring(2, 15),
-        ...mapAppSheetToEntry(row, categories, earningCategories, currentMapping)
-      }));
-
-      setPendingImport(importedEntries);
-      setImportStatus({ success: true, message: `Encontrados ${rows.length} registros no AppSheet.` });
-    } catch (error) {
-      console.error('Erro AppSheet:', error);
-      setImportStatus({ 
-        success: false, 
-        message: error instanceof Error ? error.message : 'Erro ao conectar com AppSheet.' 
-      });
-    } finally {
-      setIsSyncingAppSheet(false);
-    }
-  };
-
-  const handlePushToAppSheet = async () => {
-    if (entries.length === 0) {
-      setImportStatus({ success: false, message: 'Não há lançamentos para exportar.' });
-      return;
-    }
-
-    setIsPushingToAppSheet(true);
-    setImportStatus(null);
-    try {
-      const rows = entries.map(entry => 
-        mapEntryToAppSheet(entry, categories, earningCategories, currentMapping)
-      );
-
-      // AppSheet API might have limits on batch size, but for now we send all
-      // If there are thousands of entries, we might need to chunk this.
-      await addRowsToAppSheet(rows);
-      setImportStatus({ success: true, message: `${rows.length} lançamentos enviados para o AppSheet com sucesso!` });
-    } catch (error) {
-      console.error('Erro ao enviar para AppSheet:', error);
-      setImportStatus({ 
-        success: false, 
-        message: error instanceof Error ? error.message : 'Erro ao enviar dados para AppSheet.' 
-      });
-    } finally {
-      setIsPushingToAppSheet(false);
-    }
-  };
 
   const handleExportExcel = () => {
     try {
@@ -1275,180 +1145,7 @@ export default function SettingsView({
               </div>
             ) : (
               <>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-bold text-slate-800 flex items-center gap-2">
-                      <Database size={20} className="text-blue-600" />
-                      Sincronizar AppSheet
-                    </h3>
-                    {isAppSheetConfigured ? (
-                      <span className="flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded-lg text-[10px] font-black uppercase border border-emerald-100">
-                        <CheckCircle2 size={10} />
-                        Configurado
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-600 rounded-lg text-[10px] font-black uppercase border border-amber-100">
-                        <AlertCircle size={10} />
-                        Pendente
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm text-slate-500">
-                    Importe dados diretamente da sua tabela do AppSheet. Configure as chaves de acesso nas configurações do app.
-                  </p>
-                  
-                  <button
-                    onClick={() => setIsAIVideoStudioOpen(true)}
-                    className="w-full py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100 flex items-center justify-center gap-3 hover:scale-[1.02] transition-all active:scale-95 group mb-2"
-                  >
-                    <div className="p-2 bg-white/20 rounded-xl group-hover:rotate-12 transition-transform">
-                      <Sparkles size={20} />
-                    </div>
-                    <div className="text-left">
-                      <p className="text-sm">AI Video Studio</p>
-                      <p className="text-[10px] opacity-80 font-medium">Crie roteiros e cópias com IA</p>
-                    </div>
-                  </button>
-
-                  {!isAppSheetConfigured && (
-                    <div className="p-4 bg-amber-50 border border-amber-100 rounded-2xl flex gap-3 mb-2">
-                      <AlertCircle className="text-amber-500 shrink-0" size={18} />
-                      <div className="space-y-1">
-                        <p className="text-xs font-bold text-amber-800">Configuração Incompleta</p>
-                        <p className="text-[10px] text-amber-700 leading-relaxed">
-                          Vá em <strong>Settings (engrenagem)</strong> e adicione as chaves 
-                          VITE_APPSHEET_APP_ID, VITE_APPSHEET_ACCESS_KEY e VITE_APPSHEET_TABLE_NAME.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex gap-2">
-                    <button
-                      onClick={handleSyncAppSheet}
-                      disabled={isSyncingAppSheet || isPushingToAppSheet || !isAppSheetConfigured}
-                      className={cn(
-                        "flex-1 py-4 rounded-2xl font-bold shadow-lg flex items-center justify-center gap-2 transition-all",
-                        (isSyncingAppSheet || isPushingToAppSheet || !isAppSheetConfigured)
-                          ? "bg-slate-100 text-slate-400 cursor-not-allowed" 
-                          : "bg-blue-600 text-white shadow-blue-100 hover:bg-blue-700"
-                      )}
-                      title="Importar do AppSheet"
-                    >
-                      <RefreshCw size={20} className={cn(isSyncingAppSheet && "animate-spin")} />
-                      {isSyncingAppSheet ? 'Importando...' : 'Importar'}
-                    </button>
-
-                    <button
-                      onClick={handlePushToAppSheet}
-                      disabled={isSyncingAppSheet || isPushingToAppSheet || !isAppSheetConfigured}
-                      className={cn(
-                        "flex-1 py-4 rounded-2xl font-bold shadow-lg flex items-center justify-center gap-2 transition-all",
-                        (isSyncingAppSheet || isPushingToAppSheet || !isAppSheetConfigured)
-                          ? "bg-slate-100 text-slate-400 cursor-not-allowed" 
-                          : "bg-emerald-600 text-white shadow-emerald-100 hover:bg-emerald-700"
-                      )}
-                      title="Enviar para o AppSheet"
-                    >
-                      <Upload size={20} className={cn(isPushingToAppSheet && "animate-spin")} />
-                      {isPushingToAppSheet ? 'Enviando...' : 'Exportar'}
-                    </button>
-                    
-                    <button
-                      onClick={handleTestConnection}
-                      disabled={isTestingConnection || !isAppSheetConfigured}
-                      className={cn(
-                        "px-4 py-4 rounded-2xl font-bold border-2 transition-all flex items-center justify-center gap-2",
-                        (isTestingConnection || !isAppSheetConfigured)
-                          ? "border-slate-100 text-slate-300 cursor-not-allowed"
-                          : "border-blue-100 text-blue-600 hover:bg-blue-50"
-                      )}
-                    >
-                      {isTestingConnection ? <RefreshCw size={18} className="animate-spin" /> : <Database size={18} />}
-                    </button>
-                  </div>
-
-                  <button
-                    onClick={handleFetchColumns}
-                    disabled={isFetchingColumns || !isAppSheetConfigured}
-                    className="w-full py-3 rounded-xl font-bold text-sm text-blue-600 border border-blue-100 hover:bg-blue-50 transition-all flex items-center justify-center gap-2"
-                  >
-                    {isFetchingColumns ? <RefreshCw size={16} className="animate-spin" /> : <FileSpreadsheet size={16} />}
-                    Configurar Mapeamento de Colunas
-                  </button>
-
-                  {isMappingOpen && appSheetColumns.length > 0 && (
-                    <motion.div 
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-4"
-                    >
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-bold text-xs text-slate-500 uppercase tracking-wider">Mapeamento de Colunas</h4>
-                        <button onClick={() => setIsMappingOpen(false)} className="text-slate-400 hover:text-slate-600">
-                          <X size={16} />
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-3">
-                        <MappingField 
-                          label="Data" 
-                          value={currentMapping.data} 
-                          options={appSheetColumns} 
-                          onChange={(v) => handleUpdateMapping('data', v)} 
-                        />
-                        <MappingField 
-                          label="Valor Total" 
-                          value={currentMapping.valor} 
-                          options={appSheetColumns} 
-                          onChange={(v) => handleUpdateMapping('valor', v)} 
-                        />
-                        <MappingField 
-                          label="Tipo (Ganhos/Despesa)" 
-                          value={currentMapping.tipo} 
-                          options={appSheetColumns} 
-                          onChange={(v) => handleUpdateMapping('tipo', v)} 
-                        />
-                        <MappingField 
-                          label="Categoria" 
-                          value={currentMapping.categoria} 
-                          options={appSheetColumns} 
-                          onChange={(v) => handleUpdateMapping('categoria', v)} 
-                        />
-                        <MappingField 
-                          label="KM Atual" 
-                          value={currentMapping.km} 
-                          options={appSheetColumns} 
-                          onChange={(v) => handleUpdateMapping('km', v)} 
-                        />
-                        <MappingField 
-                          label="Observações" 
-                          value={currentMapping.obs} 
-                          options={appSheetColumns} 
-                          onChange={(v) => handleUpdateMapping('obs', v)} 
-                        />
-                        <MappingField 
-                          label="Posto/Local" 
-                          value={currentMapping.posto} 
-                          options={appSheetColumns} 
-                          onChange={(v) => handleUpdateMapping('posto', v)} 
-                        />
-                        <MappingField 
-                          label="Combustível" 
-                          value={currentMapping.combustivel} 
-                          options={appSheetColumns} 
-                          onChange={(v) => handleUpdateMapping('combustivel', v)} 
-                        />
-                      </div>
-                      
-                      <p className="text-[10px] text-slate-400 italic">
-                        * O app tentará mapear automaticamente se o campo for deixado em branco.
-                      </p>
-                    </motion.div>
-                  )}
-                </div>
-
-                <div className="pt-6 border-t border-slate-100 space-y-4">
+                <div className="space-y-4">
                   <div className="bg-blue-50 p-4 rounded-2xl border border-blue-100 space-y-2">
                     <h3 className="font-bold text-blue-800 flex items-center gap-2">
                       <RefreshCw size={20} className="animate-spin-slow" />
@@ -2180,24 +1877,6 @@ function ExpenseCategoriesManager({ categories, onUpdate }: { categories: Catego
           </button>
         </div>
       </div>
-    </div>
-  );
-}
-
-function MappingField({ label, value, options, onChange }: { label: string, value: string, options: string[], onChange: (v: string) => void }) {
-  return (
-    <div className="space-y-1">
-      <label className="text-[10px] font-bold text-slate-400 uppercase ml-1">{label}</label>
-      <select 
-        value={value} 
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-white border border-slate-200 p-2 rounded-xl text-xs font-medium text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none"
-      >
-        <option key="auto-opt" value="">Automático (Heurística)</option>
-        {options.map((opt, idx) => (
-          <option key={`${opt}-${idx}`} value={opt}>{opt}</option>
-        ))}
-      </select>
     </div>
   );
 }

@@ -45,7 +45,7 @@ export function PolicyModal({ isOpen, onClose, type }: PolicyModalProps) {
                   <p>Para prestar o serviço que você pediu, controlar o teste grátis e a assinatura, dar suporte e cumprir obrigações legais. Não vendemos seus dados e não os usamos para treinar inteligência artificial. E-mails de novidades só com a sua autorização, que pode ser retirada a qualquer momento.</p>
 
                   <p><strong>5. Empresas que recebem dados</strong></p>
-                  <p>Google (Firebase, Google Cloud e, se você aceitar, Google Analytics), Mercado Pago e Hotmart (pagamentos), Yandex, OpenStreetMap e Esri (mapas), unpkg (arquivos do mapa) e, se você usar a integração, Google AppSheet. Algumas processam dados fora do Brasil.</p>
+                  <p>Google (Firebase, Google Cloud e, se você aceitar, Google Analytics), Mercado Pago e Hotmart (pagamentos), Yandex, OpenStreetMap e Esri (mapas), unpkg (arquivos do mapa). Algumas processam dados fora do Brasil.</p>
 
                   <p><strong>6. Estatísticas e armazenamento no aparelho</strong></p>
                   <p>O Google Analytics só é carregado se você aceitar. O app guarda no seu aparelho o que é necessário para funcionar, como a sessão de login e uma cópia dos lançamentos para uso sem internet.</p>

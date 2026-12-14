@@ -63,9 +63,6 @@ export default defineConfig(({mode}) => {
     },
     define: {
       'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY || ''),
-      'process.env.VITE_APPSHEET_APP_ID': JSON.stringify(env.VITE_APPSHEET_APP_ID || ''),
-      'process.env.VITE_APPSHEET_ACCESS_KEY': JSON.stringify(env.VITE_APPSHEET_ACCESS_KEY || ''),
-      'process.env.VITE_APPSHEET_TABLE_NAME': JSON.stringify(env.VITE_APPSHEET_TABLE_NAME || ''),
     },
     resolve: {
       alias: {
