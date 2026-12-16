@@ -455,10 +455,44 @@ export interface RangeEstimate {
   ciclosUsados: number;
 }
 
+export type FuelAverages = ReturnType<typeof getAllEmptyTankCycles>['mediasPorCombustivel'];
+
 /**
- * Estima quantos km dá para rodar com a quantidade abastecida, usando a
- * média real (km por L ou m³) medida nos ciclos de tanque vazio do mesmo combustível.
- * Retorna null se ainda não houver média confiável para o combustível.
+ * Calcula uma única vez as médias reais por combustível (km por L ou m³).
+ * Use com useMemo e passe o resultado para estimateRangeFromAverages.
+ */
+export function getFuelAverages(entries: Entry[], categories: Category[] = []): FuelAverages {
+  return getAllEmptyTankCycles(entries, categories).mediasPorCombustivel;
+}
+
+/**
+ * Estima quantos km dá para rodar com a quantidade abastecida, usando médias
+ * já calculadas. Retorna null se ainda não houver média para o combustível.
+ */
+export function estimateRangeFromAverages(
+  quantidade: number,
+  combustivel: string | undefined,
+  averages: FuelAverages
+): RangeEstimate | null {
+  if (!quantidade || quantidade <= 0 || !combustivel) return null;
+  const key = Object.keys(averages).find(
+    k => k.toLowerCase().trim() === combustivel.toLowerCase().trim()
+  );
+  if (!key) return null;
+  const media = averages[key].media;
+  if (!media || media <= 0) return null;
+  return {
+    autonomiaKm: quantidade * media,
+    mediaConsumo: media,
+    unit: combustivel.toLowerCase().includes('gnv') ? 'm³' : 'L',
+    combustivel,
+    baseKm: averages[key].totalKm,
+    ciclosUsados: 0
+  };
+}
+
+/**
+ * Versão de conveniência (calcula as médias na hora). Não use dentro de listas.
  */
 export function estimateRangeKm(
   quantidade: number,
@@ -467,22 +501,11 @@ export function estimateRangeKm(
   categories: Category[] = []
 ): RangeEstimate | null {
   if (!quantidade || quantidade <= 0 || !combustivel) return null;
-
   const { cycles, mediasPorCombustivel } = getAllEmptyTankCycles(entries, categories);
-  const key = Object.keys(mediasPorCombustivel).find(
-    k => k.toLowerCase().trim() === combustivel.toLowerCase().trim()
-  );
-  if (!key) return null;
-
-  const media = mediasPorCombustivel[key].media;
-  if (!media || media <= 0) return null;
-
+  const est = estimateRangeFromAverages(quantidade, combustivel, mediasPorCombustivel);
+  if (!est) return null;
   return {
-    autonomiaKm: quantidade * media,
-    mediaConsumo: media,
-    unit: combustivel.toLowerCase().includes('gnv') ? 'm³' : 'L',
-    combustivel,
-    baseKm: mediasPorCombustivel[key].totalKm,
-    ciclosUsados: cycles.filter(c => c.combustivel?.toLowerCase().trim() === key.toLowerCase().trim()).length
+    ...est,
+    ciclosUsados: cycles.filter(c => c.combustivel?.toLowerCase().trim() === combustivel.toLowerCase().trim()).length
   };
 }

@@ -39,7 +39,7 @@ import {
 import { cn, parseEntryDate, formatTimeToHHMM, formatNumberBR, formatDateBR, getEntryDateTimeSortKey } from '../lib/utils';
 import { Entry, Category } from '../types';
 import { getCategoryStyle } from '../lib/category-styles';
-import { calculateEmptyTankCycle, calculateCumulativeEmptyTankCycle, estimateRangeKm } from '../lib/fuel-calculator';
+import { calculateEmptyTankCycle, calculateCumulativeEmptyTankCycle, getFuelAverages, estimateRangeFromAverages } from '../lib/fuel-calculator';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface EntryListProps {
@@ -63,6 +63,14 @@ export default function EntryList({ entries, categories, earningCategories, refu
   const [modalEmptyTankMode, setModalEmptyTankMode] = useState<'recente' | 'completo'>('recente');
   const [entryToDelete, setEntryToDelete] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<'date_desc' | 'date_asc' | 'value_desc' | 'value_asc'>('date_desc');
+
+  const fuelAverages = useMemo(() => {
+    try {
+      return getFuelAverages(entries, categories);
+    } catch {
+      return {};
+    }
+  }, [entries, categories]);
 
   const getEntryTitle = (entry: Entry) => {
     if (entry.tipo === 'Ganhos') {
@@ -422,7 +430,7 @@ export default function EntryList({ entries, categories, earningCategories, refu
                   const cycle = entry.tanqueVazio ? calculateEmptyTankCycle(entry, entries, categories) : null;
                   const fuelUnit = entry.combustivel?.toLowerCase().includes('gnv') ? 'm³' : 'L';
                   const range = entry.quantidade
-                    ? estimateRangeKm(entry.quantidade, entry.combustivel, entries.filter(e => e.id !== entry.id), categories)
+                    ? estimateRangeFromAverages(entry.quantidade, entry.combustivel, fuelAverages)
                     : null;
                   return (
                     <div className="mt-2 space-y-2">
