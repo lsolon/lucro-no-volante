@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { 
   format, 
   parseISO, 
@@ -39,7 +39,7 @@ import {
 import { cn, parseEntryDate, formatTimeToHHMM, formatNumberBR, formatDateBR, getEntryDateTimeSortKey } from '../lib/utils';
 import { Entry, Category } from '../types';
 import { getCategoryStyle } from '../lib/category-styles';
-import { calculateEmptyTankCycle, calculateCumulativeEmptyTankCycle, getFuelAverages, estimateRangeFromAverages } from '../lib/fuel-calculator';
+import { calculateEmptyTankCycle, calculateCumulativeEmptyTankCycle, buildHistoryFuelCache, HistoryFuelCache } from '../lib/fuel-calculator';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface EntryListProps {
@@ -49,9 +49,13 @@ interface EntryListProps {
   refundCategories: Category[];
   onDelete: (id: string) => void;
   onEdit: (entry: Entry) => void;
+  /** Cache calculado no App (sobrevive à troca de abas). Se ausente, calcula localmente. */
+  fuelCache?: HistoryFuelCache;
 }
 
-export default function EntryList({ entries, categories, earningCategories, refundCategories, onDelete, onEdit }: EntryListProps) {
+export default function EntryList({ entries, categories, earningCategories, refundCategories, onDelete, onEdit, fuelCache }: EntryListProps) {
+  const PAGE_SIZE = 40;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [filterType, setFilterType] = useState<'all' | 'Ganhos' | 'Despesa'>('all');
   const [filterCategoryId, setFilterCategoryId] = useState('all');
@@ -64,14 +68,16 @@ export default function EntryList({ entries, categories, earningCategories, refu
   const [entryToDelete, setEntryToDelete] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<'date_desc' | 'date_asc' | 'value_desc' | 'value_asc'>('date_desc');
 
-  const fuelAverages = useMemo(() => {
+  const localFuelCache = useMemo(() => {
+    if (fuelCache) return null;
     try {
-      return getFuelAverages(entries, categories);
+      return buildHistoryFuelCache(entries, categories);
     } catch {
-      return {};
+      return null;
     }
-  }, [entries, categories]);
-
+  }, [fuelCache, entries, categories]);
+  const activeFuelCache = fuelCache ?? localFuelCache;
+  
   const getEntryTitle = (entry: Entry) => {
     if (entry.tipo === 'Ganhos') {
       const hasGanhos = entry.ganhos && Object.values(entry.ganhos).some(v => Number(v) > 0);
@@ -171,6 +177,25 @@ export default function EntryList({ entries, categories, earningCategories, refu
       return 0;
     });
   }, [entries, filterType, filterCategoryId, startDate, endDate, searchTerm, categories, sortOrder]);
+
+  // Diferença de km para o lançamento anterior com km (calculada de uma vez, 1 passada)
+  const kmDiffByIndex = useMemo(() => {
+    const diffs: (number | null)[] = new Array(filteredEntries.length).fill(null);
+    let nextKm: number | null = null;
+    for (let i = filteredEntries.length - 1; i >= 0; i--) {
+      const e = filteredEntries[i];
+      if (nextKm !== null && e.km && e.km > 0) {
+        const d = e.km - nextKm;
+        if (d > 0) diffs[i] = d;
+      }
+      if (e.km && e.km > 0) nextKm = e.km;
+    }
+    return diffs;
+  }, [filteredEntries]);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [filterType, filterCategoryId, startDate, endDate, searchTerm, sortOrder]);
 
   const clearFilters = () => {
     setFilterType('all');
@@ -361,7 +386,7 @@ export default function EntryList({ entries, categories, earningCategories, refu
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredEntries.map((entry, index) => {
+          {filteredEntries.slice(0, visibleCount).map((entry, index) => {
           const category = categories.find(c => c.id === entry.categoriaId);
           const date = parseEntryDate(entry.data);
           const displayedCategoryName = getEntryTitle(entry);
@@ -406,31 +431,22 @@ export default function EntryList({ entries, categories, earningCategories, refu
                     {entry.km && (
                       <p className="text-[10px] font-bold text-slate-400">
                         {formatNumberBR(entry.km)} km
-                        {(() => {
-                          // Find the chronologically previous entry that has KM
-                          const nextWithKm = filteredEntries.slice(index + 1).find(e => e.km && e.km > 0);
-                          if (nextWithKm && nextWithKm.km) {
-                            const diff = entry.km - nextWithKm.km;
-                            if (diff > 0) {
-                              return (
-                                <span className="text-blue-500 ml-1">
-                                  (+{formatNumberBR(diff)} km)
-                                </span>
-                              );
-                            }
-                          }
-                          return null;
-                        })()}
+                        {kmDiffByIndex[index] ? (
+                          <span className="text-blue-500 ml-1">
+                            (+{formatNumberBR(kmDiffByIndex[index] as number)} km)
+                          </span>
+                        ) : null}
                       </p>
                     )}
                   </div>
                 </div>
                 
                 {category?.nome.toLowerCase() === 'abastecimento' && (entry.combustivel || entry.quantidade || entry.bandeiraPosto || entry.tanqueVazio) && (() => {
-                  const cycle = entry.tanqueVazio ? calculateEmptyTankCycle(entry, entries, categories) : null;
+                  const cycle = entry.tanqueVazio ? (activeFuelCache?.cyclesByEntryId[entry.id] ?? null) : null;
                   const fuelUnit = entry.combustivel?.toLowerCase().includes('gnv') ? 'm³' : 'L';
+                  // Autonomia "congelada" na data do lançamento (não muda com abastecimentos novos)
                   const range = entry.quantidade
-                    ? estimateRangeFromAverages(entry.quantidade, entry.combustivel, fuelAverages)
+                    ? (activeFuelCache?.rangeByEntryId[entry.id] ?? null)
                     : null;
                   return (
                     <div className="mt-2 space-y-2">
@@ -609,6 +625,14 @@ export default function EntryList({ entries, categories, earningCategories, refu
             </div>
           );
         })}
+        {filteredEntries.length > visibleCount && (
+          <button
+            onClick={() => setVisibleCount(c => c + PAGE_SIZE)}
+            className="w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-2xl text-xs font-black uppercase tracking-widest transition-all"
+          >
+            Carregar mais ({filteredEntries.length - visibleCount} restantes)
+          </button>
+        )}
       </div>
     )}
 

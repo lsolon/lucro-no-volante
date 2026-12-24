@@ -70,7 +70,8 @@ export function calculateEmptyTankCycle(
     categoriaId?: string;
   },
   allEntries: Entry[],
-  categories: Category[] = []
+  categories: Category[] = [],
+  presortedFuelEntries?: Entry[]
 ): EmptyTankCycle {
   const emptyResult: EmptyTankCycle = {
     hasCycle: false,
@@ -94,7 +95,7 @@ export function calculateEmptyTankCycle(
     return emptyResult;
   }
 
-  const sortedFuelEntries = getSortedFuelEntries(allEntries, categories);
+  const sortedFuelEntries = presortedFuelEntries ?? getSortedFuelEntries(allEntries, categories);
 
   // Considera apenas lançamentos cronologicamente anteriores ao lançamento atual
   const currentDateStr = current.data.replace(/-/g, '/') + ' ' + (current.createdAt?.split(' ')[1] || '23:59:59');
@@ -397,7 +398,7 @@ export function getAllEmptyTankCycles(entries: Entry[], categories: Category[] =
 
   sortedFuelEntries.forEach(entry => {
     if (entry.tanqueVazio) {
-      const cycle = calculateEmptyTankCycle(entry, entries, categories);
+      const cycle = calculateEmptyTankCycle(entry, entries, categories, sortedFuelEntries);
       if (cycle.hasCycle) {
         cycles.push({
           ...cycle,
@@ -444,6 +445,79 @@ export function getAllEmptyTankCycles(entries: Entry[], categories: Category[] =
     custoMedioPorKm,
     mediasPorCombustivel
   };
+}
+
+/**
+ * Cache do Histórico: calcula UMA vez (ordenação dos abastecimentos, ciclo de
+ * cada tanque vazio e médias por combustível). Deve ser chamado dentro de um
+ * useMemo no App, para sobreviver à troca de abas.
+ */
+export interface HistoryFuelCache {
+  cyclesByEntryId: Record<string, EmptyTankCycle>;
+  averages: FuelAverages;
+  /**
+   * Autonomia estimada "congelada" de cada abastecimento: calculada com a média
+   * que já existia NA DATA daquele lançamento (só ciclos concluídos antes dele).
+   * Lançamentos novos não alteram o valor exibido nos antigos.
+   */
+  rangeByEntryId: Record<string, RangeEstimate | null>;
+}
+
+function fuelEntryTimeKey(e: { data: string; createdAt?: string }): string {
+  return e.data.replace(/-/g, '/') + ' ' + (e.createdAt?.split(' ')[1] || '00:00:00');
+}
+
+export function buildHistoryFuelCache(entries: Entry[], categories: Category[] = []): HistoryFuelCache {
+  const all = getAllEmptyTankCycles(entries, categories);
+  const cyclesByEntryId: Record<string, EmptyTankCycle> = {};
+  all.cycles.forEach(c => {
+    cyclesByEntryId[c.entryId] = c;
+  });
+
+  // Ciclos em ordem cronológica, cada um com a "hora" em que foi concluído
+  const entryById = new Map(entries.map(e => [e.id, e] as const));
+  const timedCycles = all.cycles
+    .map(c => {
+      const end = entryById.get(c.entryId);
+      return end ? { cycle: c, key: fuelEntryTimeKey(end) } : null;
+    })
+    .filter((x): x is { cycle: (typeof all.cycles)[number]; key: string } => !!x)
+    .sort((a, b) => a.key.localeCompare(b.key));
+
+  // Abastecimentos que exibem autonomia, também em ordem cronológica
+  const refuels = entries
+    .filter(e => e.quantidade && e.quantidade > 0 && e.combustivel)
+    .map(e => ({ entry: e, key: fuelEntryTimeKey(e) }))
+    .sort((a, b) => a.key.localeCompare(b.key));
+
+  const rangeByEntryId: Record<string, RangeEstimate | null> = {};
+  const running: Record<string, { totalKm: number; totalLitros: number }> = {};
+  let ci = 0;
+
+  refuels.forEach(({ entry, key }) => {
+    // Soma só os ciclos concluídos ANTES deste lançamento
+    while (ci < timedCycles.length && timedCycles[ci].key < key) {
+      const c = timedCycles[ci].cycle;
+      const fuelKey = c.combustivel || 'Outro';
+      if (!running[fuelKey]) running[fuelKey] = { totalKm: 0, totalLitros: 0 };
+      running[fuelKey].totalKm += c.kmRodados;
+      running[fuelKey].totalLitros += c.combustivelConsumido;
+      ci++;
+    }
+    const asOf: FuelAverages = {};
+    Object.keys(running).forEach(k => {
+      const r = running[k];
+      asOf[k] = {
+        media: r.totalLitros > 0 ? r.totalKm / r.totalLitros : 0,
+        totalKm: r.totalKm,
+        totalLitros: r.totalLitros,
+        custoKm: 0
+      };
+    });
+    rangeByEntryId[entry.id] = estimateRangeFromAverages(entry.quantidade as number, entry.combustivel, asOf);
+  });
+
+  return { cyclesByEntryId, averages: all.mediasPorCombustivel, rangeByEntryId };
 }
 
 export interface RangeEstimate {

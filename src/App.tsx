@@ -74,6 +74,7 @@ import Dashboard from './components/Dashboard';
 import DashboardGraphics from './components/DashboardGraphics';
 import EntryForm from './components/EntryForm';
 import EntryList from './components/EntryList';
+import { buildHistoryFuelCache } from './lib/fuel-calculator';
 import SettingsView from './components/SettingsView';
 import ReportsView from './components/ReportsView';
 import FuelMap from './components/FuelMap';
@@ -572,6 +573,15 @@ export default function App() {
       return isWithinInterval(date, { start, end });
     });
   }, [state.entries]);
+
+  // Cache do Histórico: calculado uma vez e só refeito quando lançamentos/categorias mudam
+  const historyFuelCache = useMemo(() => {
+    try {
+      return buildHistoryFuelCache(state.entries, state.categories);
+    } catch {
+      return undefined;
+    }
+  }, [state.entries, state.categories]);
 
   const totals = useMemo(() => {
     const earnings = currentMonthEntries
@@ -1285,7 +1295,7 @@ export default function App() {
               key="dashboard"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
+              exit={{ opacity: 0, y: -10, transition: { duration: 0.1 } }}
             >
               <Dashboard 
                 totals={totals} 
@@ -1315,7 +1325,7 @@ export default function App() {
               key="graphics"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
+              exit={{ opacity: 0, y: -10, transition: { duration: 0.1 } }}
             >
               <DashboardGraphics 
                 totals={totals}
@@ -1329,7 +1339,7 @@ export default function App() {
               key="maintenance"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
+              exit={{ opacity: 0, y: -10, transition: { duration: 0.1 } }}
             >
               <MaintenanceView 
                 currentKm={lastRecordedKm}
@@ -1345,9 +1355,10 @@ export default function App() {
               key="history"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
+              exit={{ opacity: 0, y: -10, transition: { duration: 0.1 } }}
             >
               <EntryList 
+                fuelCache={historyFuelCache}
                 entries={state.entries} 
                 categories={state.categories}
                 earningCategories={state.earningCategories}
@@ -1365,7 +1376,7 @@ export default function App() {
               key="map"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
+              exit={{ opacity: 0, y: -10, transition: { duration: 0.1 } }}
             >
               <FuelMap 
                 entries={state.entries}
@@ -1379,7 +1390,7 @@ export default function App() {
               key="reports"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
+              exit={{ opacity: 0, y: -10, transition: { duration: 0.1 } }}
             >
               <ReportsView 
                 entries={state.entries} 
@@ -1395,7 +1406,7 @@ export default function App() {
               key="settings"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
+              exit={{ opacity: 0, y: -10, transition: { duration: 0.1 } }}
             >
               <SettingsView 
                 fixedCosts={state.fixedCosts} 
