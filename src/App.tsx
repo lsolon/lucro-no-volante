@@ -34,8 +34,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { format, startOfMonth, endOfMonth, isWithinInterval, parseISO, startOfDay, endOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn, cleanObject, parseEntryDate, truncateLargeFields, getEntryDateTimeSortKey } from './lib/utils';
-import { Entry, FixedCost, Category, AppState, MaintenanceInterval } from './types';
-import { DEFAULT_CATEGORIES, DEFAULT_FIXED_COSTS, DEFAULT_EARNING_CATEGORIES, DEFAULT_MAINTENANCE_INTERVALS, DEFAULT_REFUND_CATEGORIES } from './constants';
+import { Entry, FixedCost, Category, AppState, MaintenanceInterval, PrivateRide, PrivateRidesSettings } from './types';
+import { DEFAULT_PRIVATE_RIDES_SETTINGS, DEFAULT_CATEGORIES, DEFAULT_FIXED_COSTS, DEFAULT_EARNING_CATEGORIES, DEFAULT_MAINTENANCE_INTERVALS, DEFAULT_REFUND_CATEGORIES } from './constants';
 
 // Firebase
 import { auth, db, googleProvider } from './firebase';
@@ -85,6 +85,9 @@ import AIVideoStudio from './components/AIVideoStudio';
 import firebaseConfig from '../firebase-applet-config.json';
 import MarketingFlyer from './components/MarketingFlyer';
 import ManualModal from './components/ManualModal';
+import PrivateRidesAgendaView from './components/PrivateRidesAgendaView';
+import PrivateRideCalculatorModal from './components/PrivateRideCalculatorModal';
+import PrivateRidesSettingsModal from './components/PrivateRidesSettingsModal';
 import SystemMaintenanceView from './components/SystemMaintenanceView';
 import { DEMO_USER, buildDemoState } from './lib/demoData';
 import { checkAndNotifyDailyGoal, checkAndNotifyMaintenance } from './services/notificationService';
@@ -121,7 +124,12 @@ export default function App() {
   }, []);
   
   const [isAuthReady, setIsAuthReady] = useState(false);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'graphics' | 'history' | 'map' | 'reports' | 'settings' | 'maintenance'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'graphics' | 'history' | 'map' | 'reports' | 'settings' | 'maintenance' | 'private'>('dashboard');
+  const [privateRides, setPrivateRides] = useState<PrivateRide[]>([]);
+  const [privateRidesSettings, setPrivateRidesSettings] = useState<PrivateRidesSettings>(DEFAULT_PRIVATE_RIDES_SETTINGS as PrivateRidesSettings);
+  const [isPrivateCalcOpen, setIsPrivateCalcOpen] = useState(false);
+  const [isPrivateSettingsOpen, setIsPrivateSettingsOpen] = useState(false);
+  const [editingPrivateRide, setEditingPrivateRide] = useState<PrivateRide | null>(null);
   const [isEntryModalOpen, setIsEntryModalOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
@@ -365,6 +373,7 @@ export default function App() {
           hasSeenTutorial: data.hasSeenTutorial ?? false,
           tutorialOptOut: data.tutorialOptOut ?? false
         }));
+        setPrivateRidesSettings({ ...(DEFAULT_PRIVATE_RIDES_SETTINGS as PrivateRidesSettings), ...(data.privateRidesSettings || {}) });
       } else {
         // Initialize user doc if it doesn't exist
         // Note: Do not write arrays here because if this is triggered during an offline cache miss
@@ -807,6 +816,24 @@ export default function App() {
     state.entries.length,
     state.maintenanceIntervals
   ]);
+
+  // Corridas particulares (agendamentos com sinal)
+  useEffect(() => {
+    if (!user || isDemo) { setPrivateRides([]); return; }
+    const ridesRef = collection(db, 'users', user.uid, 'privateRides');
+    const unsub = onSnapshot(ridesRef, (snap) => {
+      setPrivateRides(snap.docs.map(d => ({ ...(d.data() as PrivateRide), id: d.id })));
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/privateRides`);
+    });
+    return () => unsub();
+  }, [user, isDemo]);
+
+  const handleSavePrivateSettings = async (newSettings: PrivateRidesSettings) => {
+    if (!user || isDemo) return;
+    setPrivateRidesSettings(newSettings);
+    await setDoc(doc(db, 'users', user.uid), cleanObject({ privateRidesSettings: newSettings }), { merge: true });
+  };
 
   const handleAddEntry = async (entryData: Omit<Entry, 'id'> | Omit<Entry, 'id'>[]) => {
     if (!user) return;
@@ -1320,6 +1347,35 @@ export default function App() {
               />
             </motion.div>
           )}
+          {activeTab === 'private' && user && (
+            <motion.div
+              key="private"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10, transition: { duration: 0.1 } }}
+            >
+              {isDemo ? (
+                <div className="bg-white/10 border border-white/20 rounded-2xl p-6 text-center text-sm font-bold">
+                  Corridas particulares não estão disponíveis no modo demonstração. Entre com sua conta para usar.
+                </div>
+              ) : (
+                <PrivateRidesAgendaView
+                  rides={privateRides}
+                  settings={privateRidesSettings}
+                  entries={state.entries}
+                  fixedCosts={state.fixedCosts}
+                  categories={state.categories}
+                  earningCategories={state.earningCategories}
+                  driverUid={user.uid}
+                  driverName={user.displayName || 'Motorista'}
+                  driverPhone={undefined}
+                  onOpenCalculator={(ride) => { setEditingPrivateRide(ride || null); setIsPrivateCalcOpen(true); }}
+                  onOpenSettings={() => setIsPrivateSettingsOpen(true)}
+                  onAddEntry={handleAddEntry}
+                />
+              )}
+            </motion.div>
+          )}
           {activeTab === 'graphics' && (
             <motion.div
               key="graphics"
@@ -1495,6 +1551,12 @@ export default function App() {
             />
           )}
           <NavButton 
+            active={activeTab === 'private'} 
+            onClick={() => setActiveTab('private')} 
+            icon={<Car />} 
+            label="Particular" 
+          />
+          <NavButton 
             active={activeTab === 'reports'} 
             onClick={() => setActiveTab('reports')} 
             icon={<BarChart3 />} 
@@ -1520,6 +1582,31 @@ export default function App() {
         )}
         {isAdmin && isAIVideoStudioOpen && (
           <AIVideoStudio key="ai-video-studio" onClose={() => setIsAIVideoStudioOpen(false)} />
+        )}
+        {user && !isDemo && isPrivateCalcOpen && (
+          <PrivateRideCalculatorModal
+            key="private-ride-calculator"
+            isOpen={isPrivateCalcOpen}
+            onClose={() => { setIsPrivateCalcOpen(false); setEditingPrivateRide(null); }}
+            driverUid={user.uid}
+            driverName={user.displayName || 'Motorista'}
+            settings={privateRidesSettings}
+            entries={state.entries}
+            fixedCosts={state.fixedCosts}
+            targetKm={state.targetKm}
+            existingRides={privateRides}
+            editingRide={editingPrivateRide}
+            onSaved={() => { setIsPrivateCalcOpen(false); setEditingPrivateRide(null); }}
+          />
+        )}
+        {user && !isDemo && isPrivateSettingsOpen && (
+          <PrivateRidesSettingsModal
+            key="private-ride-settings"
+            isOpen={isPrivateSettingsOpen}
+            onClose={() => setIsPrivateSettingsOpen(false)}
+            settings={privateRidesSettings}
+            onSave={handleSavePrivateSettings}
+          />
         )}
         <ManualModal key="manual-modal" isOpen={isManualOpen} onClose={() => setIsManualOpen(false)} />
         {!isDemo && <PWAPrompt key="pwa-prompt" />}
