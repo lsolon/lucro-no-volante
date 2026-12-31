@@ -155,6 +155,7 @@ export default function EntryForm({
   const [quantidade, setQuantidade] = useState(initialData?.quantidade?.toString() || '');
   const [valorUnitario, setValorUnitario] = useState(initialData?.valorUnitario?.toString() || '');
   const [tanqueVazio, setTanqueVazio] = useState<boolean>(initialData?.tanqueVazio || false);
+  const [viagemPessoal, setViagemPessoal] = useState<boolean>(initialData?.viagemPessoal || false);
   const [previewEmptyTankMode, setPreviewEmptyTankMode] = useState<'recente' | 'completo'>('recente');
   const [bandeiraPosto, setBandeiraPosto] = useState(initialData?.bandeiraPosto || '');
   const [linkNota, setLinkNota] = useState(initialData?.linkNota || '');
@@ -694,12 +695,13 @@ export default function EntryForm({
         valor: valor ? Number(valor.replace(',', '.')) : undefined,
         combustivel,
         tanqueVazio,
+        viagemPessoal,
         categoriaId
       },
       entries,
       categories
     );
-  }, [isAbastecimento, km, data, quantidade, valor, combustivel, tanqueVazio, categoriaId, entries, categories, initialData?.id]);
+  }, [isAbastecimento, km, data, quantidade, valor, combustivel, tanqueVazio, viagemPessoal, categoriaId, entries, categories, initialData?.id]);
 
   const rangeEstimate = useMemo(() => {
     if (!isAbastecimento || !quantidade) return null;
@@ -722,12 +724,13 @@ export default function EntryForm({
         valor: valor ? Number(valor.replace(',', '.')) : undefined,
         combustivel,
         tanqueVazio,
+        viagemPessoal,
         categoriaId
       },
       entries,
       categories
     );
-  }, [isAbastecimento, km, data, quantidade, valor, combustivel, tanqueVazio, categoriaId, entries, categories, initialData?.id]);
+  }, [isAbastecimento, km, data, quantidade, valor, combustivel, tanqueVazio, viagemPessoal, categoriaId, entries, categories, initialData?.id]);
 
   const hasPrevEmptyTankInHistory = useMemo(() => {
     if (!isAbastecimento) return false;
@@ -901,6 +904,7 @@ export default function EntryForm({
             combustivel: isAbastecimento ? combustivel : undefined,
             combustivelPrincipal: isAbastecimento ? principalFuel : undefined,
             tanqueVazio: i === 0 ? ((isAbastecimento && isMainFuel) ? tanqueVazio : undefined) : undefined,
+            viagemPessoal: (tipo === 'Despesa' && !isFixedCost && viagemPessoal) ? true : undefined,
             quantidade: i === 0 ? (isNaN(currentQty as number) ? undefined : currentQty) : undefined,
             valorUnitario: i === 0 ? (isNaN(currentPrice as number) ? undefined : currentPrice) : undefined,
             bandeiraPosto: i === 0 ? (isAbastecimento ? bandeiraPosto : undefined) : undefined,
@@ -939,6 +943,7 @@ export default function EntryForm({
       combustivel: isAbastecimento ? combustivel : undefined,
       combustivelPrincipal: isAbastecimento ? principalFuel : undefined,
       tanqueVazio: (isAbastecimento && isMainFuel) ? tanqueVazio : undefined,
+      viagemPessoal: (tipo === 'Despesa' && !isFixedCost && viagemPessoal) ? true : undefined,
       quantidade: isNaN(currentQty as number) ? undefined : currentQty,
       valorUnitario: isNaN(currentPrice as number) ? undefined : currentPrice,
       bandeiraPosto: isAbastecimento ? bandeiraPosto : undefined,
@@ -1600,6 +1605,51 @@ export default function EntryForm({
             </div>
           )}
 
+          {/* Viagem pessoal: gasto fica registrado, mas fora do lucro do dia e das médias de consumo */}
+          {tipo === 'Despesa' && !isFixedCost && (
+            <div
+              id="personal-trip-toggle"
+              onClick={() => setViagemPessoal(!viagemPessoal)}
+              className={cn(
+                "p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between select-none",
+                viagemPessoal
+                  ? "bg-violet-500/10 border-violet-300 shadow-sm"
+                  : "bg-slate-50 border-slate-200/80 hover:bg-slate-100/70"
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <div className={cn(
+                  "w-10 h-10 rounded-xl flex items-center justify-center transition-colors shrink-0",
+                  viagemPessoal ? "bg-violet-500 text-white shadow-sm" : "bg-white text-slate-400 border border-slate-200"
+                )}>
+                  <Navigation size={20} />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-black text-slate-800">Viagem pessoal</span>
+                    {viagemPessoal && (
+                      <span className="px-2 py-0.5 bg-violet-200 text-violet-900 text-[10px] font-black rounded-full uppercase tracking-wider">
+                        Fora do Uber
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 font-medium mt-0.5">
+                    Fica registrado, mas não entra no lucro do dia nem na média de consumo e custo por km
+                  </p>
+                </div>
+              </div>
+
+              <div className={cn(
+                "w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all ml-3 shrink-0",
+                viagemPessoal
+                  ? "bg-violet-500 border-violet-500 text-white shadow-sm"
+                  : "border-slate-300 bg-white"
+              )}>
+                {viagemPessoal && <Check size={14} strokeWidth={3} />}
+              </div>
+            </div>
+          )}
+
           {/* Seção de Comprovante & Nota Fiscal para todas as despesas (Troca de Óleo, Abastecimento, Manutenção, etc.) */}
           {tipo === 'Despesa' && (
             <div className="space-y-4 pt-6 border-t border-slate-100">
@@ -2027,6 +2077,21 @@ export default function EntryForm({
             <div className="text-right">
               <p className="text-xl font-black text-white">≈ {Math.round(rangeEstimate.autonomiaKm).toLocaleString('pt-BR')} km</p>
               <p className="text-[9px] text-emerald-100/80 font-medium">média de {rangeEstimate.ciclosUsados} {rangeEstimate.ciclosUsados === 1 ? 'ciclo' : 'ciclos'}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Ciclo fora da média por causa de viagem pessoal */}
+        {isAbastecimento && tanqueVazio && (emptyTankCyclePreview?.excluidoViagemPessoal || cumulativeEmptyTankCyclePreview?.excluidoViagemPessoal) && (
+          <div className="bg-violet-500/10 border border-violet-300 p-4 rounded-2xl flex items-start gap-3">
+            <div className="p-2 bg-violet-500 text-white rounded-xl shrink-0 shadow-sm">
+              <Navigation size={18} />
+            </div>
+            <div>
+              <h4 className="text-xs font-black text-violet-900 uppercase tracking-wider">Ciclo fora da média</h4>
+              <p className="text-xs text-violet-800 font-medium mt-0.5">
+                Este ciclo inclui um abastecimento de viagem pessoal, então não entra na média de consumo nem no custo por km. O próximo abastecimento com tanque/cilindro vazio começa um ciclo novo.
+              </p>
             </div>
           </div>
         )}

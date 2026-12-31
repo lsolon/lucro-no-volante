@@ -574,13 +574,24 @@ export default function App() {
     }
   };
 
+  // Lançamentos do mês que contam para o lucro. Gastos de "Viagem pessoal" ficam de fora.
   const currentMonthEntries = useMemo(() => {
     const start = startOfMonth(new Date());
     const end = endOfMonth(new Date());
     return state.entries.filter(entry => {
+      if (entry.viagemPessoal) return false;
       const date = parseEntryDate(entry.data);
       return isWithinInterval(date, { start, end });
     });
+  }, [state.entries]);
+
+  // Total gasto em viagem pessoal no mês (só para mostrar numa linha separada)
+  const personalTripMonthTotal = useMemo(() => {
+    const start = startOfMonth(new Date());
+    const end = endOfMonth(new Date());
+    return state.entries
+      .filter(entry => entry.viagemPessoal && entry.tipo === 'Despesa' && isWithinInterval(parseEntryDate(entry.data), { start, end }))
+      .reduce((acc, entry) => acc + (entry.valor || 0), 0);
   }, [state.entries]);
 
   // Cache do Histórico: calculado uma vez e só refeito quando lançamentos/categorias mudam
@@ -730,8 +741,8 @@ export default function App() {
         return (fc.valorMensal - paidAmount) > TOLERANCE;
     }).map(fc => fc.item);
     
-    return { earnings, expenses, totalFixedCosts, paidFixedCostsSum, balance, progress, balanceToPay, dailyExpenses, todayEarnings, todayExpenses, paidFixedCostsDetails, unpaidFixedCosts, fixedCostPaymentIds };
-  }, [currentMonthEntries, state.fixedCosts, state.categories]);
+    return { earnings, expenses, totalFixedCosts, paidFixedCostsSum, balance, progress, balanceToPay, dailyExpenses, todayEarnings, todayExpenses, paidFixedCostsDetails, unpaidFixedCosts, fixedCostPaymentIds, personalTripExpenses: personalTripMonthTotal };
+  }, [currentMonthEntries, state.fixedCosts, state.categories, personalTripMonthTotal]);
 
   const nextOilChange = useMemo(() => {
     const oilInterval = state.maintenanceIntervals.find(m => m.id === 'oil')?.intervaloKm || 10000;

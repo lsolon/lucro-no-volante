@@ -36,7 +36,8 @@ export default function DashboardGraphics({ totals, entries, categories, classNa
   }, []);
 
   const weekEntries = useMemo(() => {
-    return entries.filter(e => weekDates.includes(e.data));
+    // Gastos de viagem pessoal não entram nos gráficos do dia a dia
+    return entries.filter(e => !e.viagemPessoal && weekDates.includes(e.data));
   }, [entries, weekDates]);
 
   const weeklyData = useMemo(() => {

@@ -38,6 +38,7 @@ export interface Entry {
   quantidade?: number;
   valorUnitario?: number;
   tanqueVazio?: boolean;
+  viagemPessoal?: boolean; // Gasto de viagem pessoal: fora do lucro do dia e das médias de consumo
   location?: { lat: number; lng: number; address?: string };
   gps?: string; // "lat, lng"
   endereco?: string;
