@@ -153,6 +153,7 @@
         "quantidade": { "type": "number" },
         "valorUnitario": { "type": "number" },
         "tanqueVazio": { "type": "boolean", "description": "Indica se o abastecimento foi feito com tanque vazio/reserva" },
+        "viagemPessoal": { "type": "boolean", "description": "Indica gasto de viagem pessoal (fora do lucro do dia e das médias de consumo)" },
         "referenciaMes": { "type": "string" },
         "manutencaoItem": { "type": "string" },
         "garantiaKm": { "type": "number" },

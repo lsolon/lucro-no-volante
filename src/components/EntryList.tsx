@@ -440,6 +440,14 @@ export default function EntryList({ entries, categories, earningCategories, refu
                     )}
                   </div>
                 </div>
+
+                {entry.viagemPessoal && (
+                  <div className="mt-2">
+                    <span className="px-2 py-0.5 bg-violet-50 text-violet-700 rounded-lg text-[10px] font-bold uppercase tracking-wider border border-violet-200 inline-flex items-center gap-1">
+                      <Navigation size={10} /> Viagem pessoal • fora do lucro
+                    </span>
+                  </div>
+                )}
                 
                 {category?.nome.toLowerCase() === 'abastecimento' && (entry.combustivel || entry.quantidade || entry.bandeiraPosto || entry.tanqueVazio) && (() => {
                   const cycle = entry.tanqueVazio ? (activeFuelCache?.cyclesByEntryId[entry.id] ?? null) : null;

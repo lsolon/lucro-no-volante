@@ -58,7 +58,7 @@ export function addMinutesToDateTime(dateStr: string, timeStr: string, minutes: 
  * (combustível + manutenção + depreciação + custos fixos rateados)
  */
 export function calculateDriverRealCostPerKm(
-  entries: Entry[],
+  allEntries: Entry[],
   fixedCosts: FixedCost[],
   targetKm: number = 2500,
   recentCycleCostPerKm?: number
@@ -71,6 +71,9 @@ export function calculateDriverRealCostPerKm(
     fixedCostsKm: number;
   };
 } {
+  // Gastos e km de viagem pessoal não entram no custo real por km do trabalho
+  const entries = allEntries.filter(e => !e.viagemPessoal);
+
   // 1. Combustível
   let fuelKm = 0.55; // Padrão realista
   if (recentCycleCostPerKm && recentCycleCostPerKm > 0) {

@@ -21,7 +21,26 @@ export interface EmptyTankCycle {
   unit: string;
   totalEmptyTanksInCycle?: number;
   totalRefuelingsCount?: number;
+  /**
+   * true quando o ciclo foi descartado porque contém um abastecimento marcado
+   * como "Viagem pessoal". Ele não entra em médias, custo por km nem autonomia.
+   */
+  excluidoViagemPessoal?: boolean;
 }
+
+// Campos mínimos de um lançamento para calcular o ciclo (aceita Entry ou a prévia do formulário)
+type CycleInput = {
+  id?: string;
+  data: string;
+  createdAt?: string;
+  km?: number;
+  quantidade?: number;
+  valor?: number;
+  combustivel?: string;
+  tanqueVazio?: boolean;
+  viagemPessoal?: boolean;
+  categoriaId?: string;
+};
 
 export function isFuelCategory(category?: Category, categoriaId?: string, categories: Category[] = []): boolean {
   if (category) {
@@ -58,17 +77,7 @@ export function getSortedFuelEntries(entries: Entry[], categories: Category[] = 
  * Calcula o ciclo de consumo e quilometragem entre um tanque vazio e outro.
  */
 export function calculateEmptyTankCycle(
-  current: {
-    id?: string;
-    data: string;
-    createdAt?: string;
-    km?: number;
-    quantidade?: number;
-    valor?: number;
-    combustivel?: string;
-    tanqueVazio?: boolean;
-    categoriaId?: string;
-  },
+  current: CycleInput,
   allEntries: Entry[],
   categories: Category[] = [],
   presortedFuelEntries?: Entry[]
@@ -133,6 +142,12 @@ export function calculateEmptyTankCycle(
   // Abastecimentos que compuseram o ciclo (do prevEmptyTank até antes do atual)
   const cycleEntries = previousEntries.slice(prevEmptyTankIndex);
 
+  // Viagem pessoal: o ciclo inteiro fica fora da média e do custo por km.
+  // (Tirar só o abastecimento não adianta, pois os km do hodômetro continuariam na conta.)
+  if (current.viagemPessoal || cycleEntries.some(e => e.viagemPessoal)) {
+    return { ...emptyResult, isFirstEmptyTank: false, excluidoViagemPessoal: true };
+  }
+
   let combustivelConsumido = 0;
   let valorConsumido = 0;
   let intermediateCount = 0;
@@ -181,17 +196,7 @@ export function calculateEmptyTankCycle(
  * abastecimento com tanque vazio até o abastecimento atual/mais recente.
  */
 export function calculateCumulativeEmptyTankCycle(
-  current: {
-    id?: string;
-    data: string;
-    createdAt?: string;
-    km?: number;
-    quantidade?: number;
-    valor?: number;
-    combustivel?: string;
-    tanqueVazio?: boolean;
-    categoriaId?: string;
-  },
+  current: CycleInput,
   allEntries: Entry[],
   categories: Category[] = []
 ): EmptyTankCycle {
@@ -252,6 +257,55 @@ export function calculateCumulativeEmptyTankCycle(
 
   // Todos os abastecimentos desde o primeiro tanque vazio até antes do atual
   const cycleEntries = previousEntries.slice(firstEmptyTankIndex);
+
+  // Viagem pessoal no meio do caminho: soma só os ciclos limpos (sem viagem pessoal),
+  // em vez de usar o trecho corrido do hodômetro.
+  if (current.viagemPessoal || cycleEntries.some(e => e.viagemPessoal)) {
+    if (current.viagemPessoal) {
+      return { ...emptyResult, isFirstEmptyTank: false, excluidoViagemPessoal: true };
+    }
+
+    const tanksAfterFirst = cycleEntries.slice(1).filter(e => e.tanqueVazio);
+    const cleanCycles: EmptyTankCycle[] = [];
+    [...tanksAfterFirst, current].forEach(tank => {
+      const c = calculateEmptyTankCycle(tank, allEntries, categories, sortedFuelEntries);
+      if (c.hasCycle) cleanCycles.push(c);
+    });
+
+    if (cleanCycles.length === 0) {
+      return { ...emptyResult, isFirstEmptyTank: false, excluidoViagemPessoal: true };
+    }
+
+    const cleanKm = cleanCycles.reduce((acc, c) => acc + c.kmRodados, 0);
+    const cleanFuel = cleanCycles.reduce((acc, c) => acc + c.combustivelConsumido, 0);
+    const cleanValue = cleanCycles.reduce((acc, c) => acc + c.valorConsumido, 0);
+    const cleanRefuels = cleanCycles.reduce((acc, c) => acc + (c.totalRefuelingsCount || 0), 0);
+    const cleanDays = cleanCycles.reduce((acc, c) => acc + c.diasCiclo, 0);
+    const firstClean = cleanCycles[0];
+    const cleanFuelType = firstClean.combustivel || current.combustivel || 'Combustível';
+
+    return {
+      hasCycle: true,
+      isFirstEmptyTank: false,
+      previousEmptyTank: firstClean.previousEmptyTank,
+      firstEmptyTank: firstClean.previousEmptyTank,
+      kmRodados: cleanKm,
+      startKm: firstClean.startKm,
+      endKm,
+      combustivelConsumido: cleanFuel,
+      valorConsumido: cleanValue,
+      mediaConsumo: cleanFuel > 0 ? cleanKm / cleanFuel : 0,
+      custoPorKm: cleanKm > 0 ? cleanValue / cleanKm : 0,
+      combustivel: cleanFuelType,
+      startDate: firstClean.startDate,
+      endDate: current.data,
+      diasCiclo: Math.max(1, cleanDays),
+      intermediateRefuelingsCount: Math.max(0, cleanRefuels - 1),
+      unit: cleanFuelType.toLowerCase().includes('gnv') ? 'm³' : 'L',
+      totalEmptyTanksInCycle: cleanCycles.length + 1,
+      totalRefuelingsCount: cleanRefuels
+    };
+  }
 
   let combustivelConsumido = 0;
   let valorConsumido = 0;
@@ -358,14 +412,47 @@ export function getEmptyTankDualView(
     };
   }
 
-  const latestEmptyTank = emptyTanks[emptyTanks.length - 1];
-  const penultimateEmptyTank = emptyTanks[emptyTanks.length - 2];
   const firstEmptyTank = emptyTanks[0];
 
-  const recentCycle = calculateEmptyTankCycle(latestEmptyTank, allEntries, categories);
+  // Ciclo de cada tanque vazio (do segundo em diante). Os que passam por
+  // "Viagem pessoal" vêm marcados como excluídos e ficam de fora.
+  const cycleByTank = emptyTanks.map((tank, i) =>
+    i === 0 ? null : calculateEmptyTankCycle(tank, allEntries, categories, sortedFuelEntries)
+  );
+  const excludedCount = cycleByTank.filter(c => c?.excluidoViagemPessoal).length;
+
+  // O ciclo "recente" é o do último tanque vazio que não passou por viagem pessoal
+  let latestIndex = -1;
+  for (let i = emptyTanks.length - 1; i >= 1; i--) {
+    if (!cycleByTank[i]?.excluidoViagemPessoal) {
+      latestIndex = i;
+      break;
+    }
+  }
+
+  const totalCycles = emptyTanks.length - 1 - excludedCount;
+
+  if (latestIndex === -1) {
+    // Todos os ciclos passam por viagem pessoal: nada para mostrar ainda
+    const base = fallbackEmpty(emptyTanks[emptyTanks.length - 1]);
+    return {
+      hasCycles: false,
+      totalEmptyTanks: emptyTanks.length,
+      totalCyclesCompleted: 0,
+      isSingleCycle: false,
+      firstEmptyTank,
+      latestEmptyTank: emptyTanks[emptyTanks.length - 1],
+      globalCycle: base,
+      recentCycle: base
+    };
+  }
+
+  const latestEmptyTank = emptyTanks[latestIndex];
+  const penultimateEmptyTank = emptyTanks[latestIndex - 1];
+
+  const recentCycle = cycleByTank[latestIndex] as EmptyTankCycle;
   const globalCycle = calculateCumulativeEmptyTankCycle(latestEmptyTank, allEntries, categories);
 
-  const totalCycles = emptyTanks.length - 1;
   const isSingleCycle = totalCycles === 1;
 
   return {
@@ -514,7 +601,9 @@ export function buildHistoryFuelCache(entries: Entry[], categories: Category[] =
         custoKm: 0
       };
     });
-    rangeByEntryId[entry.id] = estimateRangeFromAverages(entry.quantidade as number, entry.combustivel, asOf);
+    rangeByEntryId[entry.id] = entry.viagemPessoal
+      ? null
+      : estimateRangeFromAverages(entry.quantidade as number, entry.combustivel, asOf);
   });
 
   return { cyclesByEntryId, averages: all.mediasPorCombustivel, rangeByEntryId };

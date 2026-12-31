@@ -42,6 +42,7 @@ interface DashboardProps {
     paidFixedCostsTotal?: number;
     unpaidFixedCosts: string[];
     fixedCostPaymentIds: string[];
+    personalTripExpenses?: number;
   };
   fixedCosts: FixedCost[];
   nextOilChange: number | null;
@@ -92,6 +93,7 @@ export default function Dashboard({
   const detailsList = useMemo(() => {
     if (!modalType) return [];
     const filtered = entries.filter(e => {
+        if (e.viagemPessoal) return false;
         const entryDateInfo = parseEntryDate(e.data);
         const start = startOfMonth(new Date());
         const end = endOfMonth(new Date());
@@ -166,6 +168,7 @@ export default function Dashboard({
     const start = startOfMonth(new Date());
     const end = endOfMonth(new Date());
     return entries.filter(e => {
+      if (e.viagemPessoal) return false;
       const date = parseEntryDate(e.data);
       return isWithinInterval(date, { start, end });
     });
@@ -735,6 +738,11 @@ export default function Dashboard({
              <span>Custo fixo pendente: {formatCurrency(totalPendingFixedCosts)}</span>
              <span>Despesas de rua: {formatCurrency(totals.dailyExpenses)}</span>
           </div>
+          {(totals.personalTripExpenses || 0) > 0 && (
+            <div className="text-[10px] text-violet-300 pt-2 text-right">
+              Viagens pessoais (fora do lucro): {formatCurrency(totals.personalTripExpenses || 0)}
+            </div>
+          )}
         </div>
       </div>
 

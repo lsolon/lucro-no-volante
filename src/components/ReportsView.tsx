@@ -82,7 +82,10 @@ interface ReportsViewProps {
 type ReportPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly';
 type ViewMode = 'reports' | 'graphics';
 
-export default function ReportsView({ entries, categories, earningCategories, refundCategories, monthlyTotals }: ReportsViewProps) {
+export default function ReportsView({ entries: allEntries, categories, earningCategories, refundCategories, monthlyTotals }: ReportsViewProps) {
+  // Lucro, despesas e gráficos usam só os lançamentos de trabalho.
+  // Gastos de "Viagem pessoal" ficam de fora (aparecem numa linha separada).
+  const entries = useMemo(() => allEntries.filter(e => !e.viagemPessoal), [allEntries]);
   const [period, setPeriod] = useState<ReportPeriod>('monthly');
   const [viewMode, setViewMode] = useState<ViewMode>('reports');
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -98,8 +101,10 @@ export default function ReportsView({ entries, categories, earningCategories, re
   const [emptyTankViewMode, setEmptyTankViewMode] = useState<'recente' | 'completo'>('recente');
 
   const emptyTankDual = useMemo(() => {
-    return getEmptyTankDualView(entries, categories);
-  }, [entries, categories]);
+    // O cálculo de consumo precisa ver todos os lançamentos, inclusive os de viagem pessoal,
+    // para descartar os ciclos que passam por eles.
+    return getEmptyTankDualView(allEntries, categories);
+  }, [allEntries, categories]);
 
   const currentInterval = useMemo(() => {
     let start: Date;
@@ -321,13 +326,36 @@ export default function ReportsView({ entries, categories, earningCategories, re
     return { breakdown, totalExpenses };
   }, [entries, categories, period, selectedDate]);
 
-  const totals = useMemo(() => {
-    const periodKms = entries.filter(e => {
-      const eDate = parseEntryDate(e.data);
-      return isWithinInterval(eDate, currentInterval) && e.km;
-    }).map(e => e.km as number);
+  // Total gasto em viagem pessoal no período (linha separada, fora do lucro)
+  const personalTripPeriodTotal = useMemo(() => {
+    return allEntries
+      .filter(e => e.viagemPessoal && e.tipo === 'Despesa' && isWithinInterval(parseEntryDate(e.data), currentInterval))
+      .reduce((acc, e) => acc + (e.valor || 0), 0);
+  }, [allEntries, period, selectedDate]);
 
-    const totalKmPercorrido = periodKms.length > 1 ? Math.max(...periodKms) - Math.min(...periodKms) : 0;
+  const totals = useMemo(() => {
+    const periodKmEntries = allEntries
+      .filter(e => {
+        const eDate = parseEntryDate(e.data);
+        return isWithinInterval(eDate, currentInterval) && e.km;
+      })
+      .sort((a, b) => (a.km as number) - (b.km as number));
+
+    let totalKmPercorrido = 0;
+    if (periodKmEntries.some(e => e.viagemPessoal)) {
+      // Com viagem pessoal no período, soma só os trechos entre lançamentos de trabalho
+      // (o trecho que encosta num lançamento de viagem pessoal fica de fora)
+      for (let i = 1; i < periodKmEntries.length; i++) {
+        const prev = periodKmEntries[i - 1];
+        const curr = periodKmEntries[i];
+        if (!prev.viagemPessoal && !curr.viagemPessoal) {
+          totalKmPercorrido += (curr.km as number) - (prev.km as number);
+        }
+      }
+    } else {
+      const periodKms = periodKmEntries.map(e => e.km as number);
+      totalKmPercorrido = periodKms.length > 1 ? Math.max(...periodKms) - Math.min(...periodKms) : 0;
+    }
 
     return reportData.reduce((acc, curr) => ({
       earnings: acc.earnings + curr.Ganhos,
@@ -335,7 +363,7 @@ export default function ReportsView({ entries, categories, earningCategories, re
       balance: acc.balance + curr.Saldo,
       kmPercorrido: totalKmPercorrido
     }), { earnings: 0, expenses: 0, balance: 0, kmPercorrido: 0 });
-  }, [reportData, entries, currentInterval]);
+  }, [reportData, allEntries, currentInterval]);
 
   const COLORS = ['#f43f5e', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#14b8a6', '#f97316', '#64748b'];
 
@@ -806,6 +834,12 @@ export default function ReportsView({ entries, categories, earningCategories, re
                 <span className="text-xs font-bold text-slate-500 uppercase">Total Despesas</span>
                 <span className="font-black text-rose-600">{formatCurrency(categoryBreakdown.totalExpenses)}</span>
               </div>
+              {personalTripPeriodTotal > 0 && (
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-bold text-violet-500 uppercase">Viagens pessoais (fora do lucro)</span>
+                  <span className="font-black text-violet-600">{formatCurrency(personalTripPeriodTotal)}</span>
+                </div>
+              )}
             </div>
           </div>
         ) : (
