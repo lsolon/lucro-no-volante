@@ -539,7 +539,7 @@ async function startServer() {
   // Google Maps Route Proxy
   app.post("/api/maps/route", requireAuth, async (req: AuthRequest, res) => {
     try {
-      const { origin, destination, departureTime } = req.body;
+      const { origin, destination, departureTime, includeTolls } = req.body;
       if (!origin || !destination) {
         return res.status(400).json({ error: "Origem e destino são obrigatórios" });
       }
@@ -587,15 +587,35 @@ async function startServer() {
         }
       }
 
-      const response = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
-        method: "POST",
-        headers: {
-          "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY,
-          "Content-Type": "application/json",
-          "X-Goog-FieldMask": "routes.distanceMeters,routes.duration"
-        },
-        body: JSON.stringify(bodyPayload)
-      });
+      const callRoutesApi = (withTolls: boolean) => {
+        const payload: any = { ...bodyPayload };
+        let fieldMask = "routes.distanceMeters,routes.duration";
+        if (withTolls) {
+          // Estimativa de pedágio do Google (cobrada a uma tarifa maior), só quando o app pede
+          payload.extraComputations = ["TOLLS"];
+          payload.routeModifiers = { vehicleInfo: { emissionType: "GASOLINE" } };
+          fieldMask += ",routes.travelAdvisory.tollInfo";
+        }
+        return fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
+          method: "POST",
+          headers: {
+            "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY as string,
+            "Content-Type": "application/json",
+            "X-Goog-FieldMask": fieldMask
+          },
+          body: JSON.stringify(payload)
+        });
+      };
+
+      const wantsTolls = includeTolls === true;
+      let tollsRequested = wantsTolls;
+      let response = await callRoutesApi(wantsTolls);
+      if (!response.ok && wantsTolls) {
+        // Se o cálculo de pedágio falhar, a rota continua funcionando sem ele
+        console.warn(`[Google Routes API] cálculo de pedágio falhou (${response.status}); repetindo sem pedágio`);
+        tollsRequested = false;
+        response = await callRoutesApi(false);
+      }
 
       if (!response.ok) {
         const errText = await response.text();
@@ -616,7 +636,25 @@ async function startServer() {
       const km = Math.round((distanceMeters / 1000) * 10) / 10;
       const minutes = Math.ceil(durationSeconds / 60);
 
-      res.json({ km, minutes });
+      if (!tollsRequested) {
+        return res.json({ km, minutes });
+      }
+
+      // Pedágio: 'estimated' (com valor em BRL), 'unknown' (existe, sem valor) ou 'none' (sem pedágio)
+      let toll: { status: 'estimated' | 'unknown' | 'none'; amount: number } = { status: 'none', amount: 0 };
+      const tollInfo = route.travelAdvisory?.tollInfo;
+      if (tollInfo) {
+        const prices: any[] = Array.isArray(tollInfo.estimatedPrice) ? tollInfo.estimatedPrice : [];
+        const brl = prices.filter(p => p && p.currencyCode === 'BRL');
+        if (brl.length > 0) {
+          const amount = brl.reduce((sum, p) => sum + (Number(p.units) || 0) + (Number(p.nanos) || 0) / 1e9, 0);
+          toll = { status: 'estimated', amount: Math.round(amount * 100) / 100 };
+        } else {
+          toll = { status: 'unknown', amount: 0 };
+        }
+      }
+
+      res.json({ km, minutes, toll });
     } catch (error: any) {
       console.error("[Route Error]:", error);
       res.status(502).json({ error: "Não foi possível calcular a rota" });
