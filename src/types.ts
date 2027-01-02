@@ -161,6 +161,7 @@ export interface PrivateRide {
   costPerKmSource: 'auto' | 'manual';
   hourlyRate: number;
   hourlyRateSource: 'history' | 'default' | 'manual';
+  hourlyMarginPercent?: number; // % do lucro por hora cobrado no preço (padrão 100; corridas antigas não têm)
   kmCostTotal: number;
   opportunityCostTotal: number;
   extras: {
