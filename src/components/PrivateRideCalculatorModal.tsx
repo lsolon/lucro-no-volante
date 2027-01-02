@@ -85,7 +85,10 @@ export default function PrivateRideCalculatorModal({
   const [displacementMinutes, setDisplacementMinutes] = useState<number>(10);
   const [tripKm, setTripKm] = useState<number>(15);
   const [tripMinutes, setTripMinutes] = useState<number>(30);
-  const [returnEmpty, setReturnEmpty] = useState<boolean>(true);
+  // Volta: 'none' = não cobra (ligo o app lá), 'toll' = cobra só o pedágio da volta,
+  // 'full' = cobra a volta inteira (km, tempo e pedágio)
+  const [returnMode, setReturnMode] = useState<'none' | 'toll' | 'full'>('full');
+  const returnEmpty = returnMode === 'full';
   const [returnKm, setReturnKm] = useState<number>(15);
   const [returnMinutes, setReturnMinutes] = useState<number>(30);
 
@@ -222,16 +225,16 @@ export default function PrivateRideCalculatorModal({
     return () => { isMounted = false; };
   }, [originPlaceId, destinationPlaceId, scheduledDate, scheduledTime]);
 
-  // Preenche o pedágio com a estimativa do Google (dobrada se a volta vazia é cobrada),
+  // Preenche o pedágio com a estimativa do Google (dobrada se a volta é cobrada, inteira ou só o pedágio),
   // enquanto o motorista não tiver editado o campo à mão
   useEffect(() => {
     if (!tollEstimate || tollEdited) return;
     if (tollEstimate.status === 'estimated') {
-      setToll(Math.round(tollEstimate.amount * (returnEmpty ? 2 : 1) * 100) / 100);
+      setToll(Math.round(tollEstimate.amount * (returnMode === 'none' ? 1 : 2) * 100) / 100);
     } else if (tollEstimate.status === 'none') {
       setToll(0);
     }
-  }, [tollEstimate, tollEdited, returnEmpty]);
+  }, [tollEstimate, tollEdited, returnMode]);
 
   // Horário (ISO) = horário agendado + deslocamento em minutos (pode ser negativo).
   // Retorna undefined se a data/hora for inválida. O servidor ignora horários que já passaram.
@@ -397,7 +400,8 @@ export default function PrivateRideCalculatorModal({
       setDisplacementMinutes(editingRide.displacementMinutes ?? 10);
       setTripKm(editingRide.tripKm ?? 15);
       setTripMinutes(editingRide.tripMinutes ?? 30);
-      setReturnEmpty(editingRide.returnEmpty ?? true);
+      // Corridas antigas não têm "só pedágio": returnEmpty decide entre cobrar tudo ou nada
+      setReturnMode((editingRide.returnEmpty ?? true) ? 'full' : (editingRide.returnTollOnly ? 'toll' : 'none'));
       setReturnKm(editingRide.returnKm ?? 15);
       setReturnMinutes(editingRide.returnMinutes ?? 30);
       setToll(editingRide.extras?.toll || 0);
@@ -571,6 +575,7 @@ export default function PrivateRideCalculatorModal({
         tripKm: Number(tripKm) || 0,
         tripMinutes: Number(tripMinutes) || 0,
         returnEmpty,
+        returnTollOnly: returnMode === 'toll',
         returnKm: returnEmpty ? (Number(returnKm) || 0) : 0,
         returnMinutes: returnEmpty ? (Number(returnMinutes) || 0) : 0,
         totalKm: calc.totalKm,
@@ -930,16 +935,30 @@ export default function PrivateRideCalculatorModal({
               <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-800">3. Retorno Vazio?{returnEmpty && mapsFilled.ret && mapsBadge}</span>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={returnEmpty}
-                      onChange={(e) => setReturnEmpty(e.target.checked)}
-                      className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    <span className="text-xs font-bold text-slate-700">{returnEmpty ? 'Sim (cobrar volta)' : 'Não (ligo app lá)'}</span>
-                  </label>
                 </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    { mode: 'none', title: 'Não cobrar', hint: 'Ligo o app lá' },
+                    { mode: 'toll', title: 'Só pedágio', hint: 'Pedágio da volta' },
+                    { mode: 'full', title: 'Cobrar tudo', hint: 'Km, tempo e pedágio' }
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.mode}
+                      type="button"
+                      onClick={() => setReturnMode(opt.mode)}
+                      aria-pressed={returnMode === opt.mode}
+                      className={`py-1.5 px-1 rounded-xl border text-center ${returnMode === opt.mode ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}
+                    >
+                      <span className="block text-[11px] font-bold">{opt.title}</span>
+                      <span className={`block text-[9px] ${returnMode === opt.mode ? 'text-blue-100' : 'text-slate-400'}`}>{opt.hint}</span>
+                    </button>
+                  ))}
+                </div>
+                {returnMode === 'toll' && (
+                  <p className="text-[9px] text-slate-400">
+                    Km e tempo da volta não entram no preço. Só o pedágio da volta é cobrado, no campo Pedágio em Extras.
+                  </p>
+                )}
 
                 {returnEmpty && (
                   <div className="grid grid-cols-2 gap-2 pt-1">
@@ -1126,7 +1145,7 @@ export default function PrivateRideCalculatorModal({
               </div>
               {tollEstimate?.status === 'estimated' && (
                 <p className="text-[9px] text-slate-400">
-                  Pedágio: estimativa do Google de {formatCurrency(tollEstimate.amount)} por sentido{returnEmpty ? ' (dobrado pela volta vazia)' : ''}.{' '}
+                  Pedágio: estimativa do Google de {formatCurrency(tollEstimate.amount)} por sentido{returnMode === 'full' ? ' (dobrado pela volta vazia)' : returnMode === 'toll' ? ' (dobrado para cobrar o pedágio da volta)' : ''}.{' '}
                   {tollEdited ? 'Você alterou o valor.' : 'Confira antes de enviar.'}
                 </p>
               )}
