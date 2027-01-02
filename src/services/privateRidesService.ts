@@ -55,7 +55,12 @@ export function addMinutesToDateTime(dateStr: string, timeStr: string, minutes: 
 
 /**
  * Calcula a média de custo por km real do motorista:
- * (combustível + manutenção + depreciação + custos fixos rateados)
+ * (combustível + manutenção + depreciação)
+ *
+ * Os custos fixos rateados NÃO entram no total: o lucro líquido por hora usado
+ * no preço é calculado antes dos custos fixos (eles não estão nas despesas do dia),
+ * então ele já os paga. Somar os fixos no km cobraria duas vezes.
+ * O valor rateado continua no breakdown, só para exibição.
  */
 export function calculateDriverRealCostPerKm(
   allEntries: Entry[],
@@ -91,7 +96,8 @@ export function calculateDriverRealCostPerKm(
   // 2. Custos Fixos Rateados
   const activeFixedCosts = (fixedCosts || []).reduce((acc, fc) => acc + fc.valorMensal, 0);
   const baseMonthlyKm = targetKm > 500 ? targetKm : 2500;
-  const fixedCostsKm = activeFixedCosts > 0 ? (activeFixedCosts / baseMonthlyKm) : 0.20;
+  // Só informativo (não entra no total): 0 quando não há custos fixos cadastrados
+  const fixedCostsKm = activeFixedCosts > 0 ? (activeFixedCosts / baseMonthlyKm) : 0;
 
   // 3. Manutenção preventiva rateada
   const maintenanceEntries = entries.filter(e => e.tipo === 'Despesa' && (e.categoriaId === '3' || e.categoriaId === '7' || e.categoriaId?.startsWith('3_')));
@@ -108,7 +114,7 @@ export function calculateDriverRealCostPerKm(
   // 4. Depreciação do veículo estimada
   const depreciationKm = 0.12;
 
-  const totalCostPerKm = Math.round((fuelKm + fixedCostsKm + maintenanceKm + depreciationKm) * 100) / 100;
+  const totalCostPerKm = Math.round((fuelKm + maintenanceKm + depreciationKm) * 100) / 100;
 
   return {
     totalCostPerKm,
@@ -212,6 +218,7 @@ export function calculatePrivateRide(params: {
   scheduledTime: string;
   costPerKm: number;
   hourlyRate: number;
+  hourlyMarginPercent?: number; // % do lucro por hora cobrado no preço (padrão 100)
   extras: { toll: number; parking: number; other: number };
   minimumFare: number;
   depositPercent: number;
@@ -228,10 +235,16 @@ export function calculatePrivateRide(params: {
     scheduledTime,
     costPerKm,
     hourlyRate,
+    hourlyMarginPercent,
     extras,
     minimumFare = 25,
     depositPercent = 50
   } = params;
+
+  // Margem sobre o lucro por hora: 100% = lucro cheio; limitada entre 0% e 200%
+  const marginPercent = Number.isFinite(hourlyMarginPercent)
+    ? Math.min(200, Math.max(0, hourlyMarginPercent as number))
+    : 100;
 
   // 1. Quilometragem total
   const totalKm = Math.round((displacementKm + tripKm + (returnEmpty ? returnKm : 0)) * 10) / 10;
@@ -246,7 +259,7 @@ export function calculatePrivateRide(params: {
 
   // 4. Custos
   const kmCostTotal = Math.round(totalKm * costPerKm * 100) / 100;
-  const opportunityCostTotal = Math.round((totalCommittedMinutes / 60) * hourlyRate * 100) / 100;
+  const opportunityCostTotal = Math.round((totalCommittedMinutes / 60) * hourlyRate * (marginPercent / 100) * 100) / 100;
   const totalExtras = Math.round((extras.toll + extras.parking + extras.other) * 100) / 100;
 
   // 5. Total Bruto Calculado

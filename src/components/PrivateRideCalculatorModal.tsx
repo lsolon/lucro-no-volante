@@ -99,6 +99,7 @@ export default function PrivateRideCalculatorModal({
   const [isManualCost, setIsManualCost] = useState(false);
   const [manualHourlyRate, setManualHourlyRate] = useState<string>('');
   const [isManualHourlyRate, setIsManualHourlyRate] = useState(false);
+  const [hourlyMarginPercent, setHourlyMarginPercent] = useState<number>(100);
 
   // Modal pós-salvamento com link de compartilhamento
   const [savedRide, setSavedRide] = useState<PrivateRide | null>(null);
@@ -361,6 +362,8 @@ export default function PrivateRideCalculatorModal({
         setIsManualHourlyRate(true);
         setManualHourlyRate(String(editingRide.hourlyRate));
       }
+      // Corridas antigas não têm margem salva: valem 100% (lucro cheio por hora)
+      setHourlyMarginPercent(editingRide.hourlyMarginPercent ?? 100);
     } else {
       // Resetar para valores padrão
       setPassengerName('');
@@ -377,6 +380,7 @@ export default function PrivateRideCalculatorModal({
       setSavedRide(null);
       setIsSaving(false);
       setFormError(null);
+      setHourlyMarginPercent(100);
     }
   }, [editingRide, isOpen, todayStr]);
 
@@ -409,6 +413,7 @@ export default function PrivateRideCalculatorModal({
       scheduledTime,
       costPerKm: effectiveCostPerKm,
       hourlyRate: effectiveHourlyRate,
+      hourlyMarginPercent,
       extras: {
         toll: Number(toll) || 0,
         parking: Number(parking) || 0,
@@ -429,6 +434,7 @@ export default function PrivateRideCalculatorModal({
     scheduledTime,
     effectiveCostPerKm,
     effectiveHourlyRate,
+    hourlyMarginPercent,
     toll,
     parking,
     otherExtra,
@@ -519,6 +525,7 @@ export default function PrivateRideCalculatorModal({
         costPerKmSource: isManualCost ? 'manual' : 'auto',
         hourlyRate: effectiveHourlyRate,
         hourlyRateSource: isManualHourlyRate ? 'manual' : autoHourlyData.source,
+        hourlyMarginPercent,
         kmCostTotal: calc.kmCostTotal,
         opportunityCostTotal: calc.opportunityCostTotal,
         extras: {
@@ -936,7 +943,14 @@ export default function PrivateRideCalculatorModal({
                   ) : (
                     <div>
                       <p className="text-sm font-black text-slate-900">{formatCurrency(autoCostData.totalCostPerKm)}/km</p>
-                      <p className="text-[9px] text-slate-400">Combustível + Manutenção + Fixo</p>
+                      <p className="text-[9px] text-slate-400">
+                        Combustível {formatCurrency(autoCostData.breakdown.fuelKm)} + Manutenção {formatCurrency(autoCostData.breakdown.maintenanceKm)} + Depreciação {formatCurrency(autoCostData.breakdown.depreciationKm)}
+                      </p>
+                      {autoCostData.breakdown.fixedCostsKm > 0 && (
+                        <p className="text-[9px] text-slate-400">
+                          Custo fixo ({formatCurrency(autoCostData.breakdown.fixedCostsKm)}/km) não entra: o lucro por hora já o cobre
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -973,6 +987,42 @@ export default function PrivateRideCalculatorModal({
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Margem sobre o lucro por hora */}
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-bold text-slate-700">Margem sobre o lucro/hora</span>
+                  <span className="text-xs font-black text-slate-900">{hourlyMarginPercent}%</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {[50, 75, 100].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => setHourlyMarginPercent(pct)}
+                      className={`flex-1 py-1.5 rounded-xl text-[11px] font-bold border ${hourlyMarginPercent === pct ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}
+                    >
+                      {pct}%
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={0}
+                    max={200}
+                    step={5}
+                    value={hourlyMarginPercent}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setHourlyMarginPercent(Number.isFinite(v) ? Math.min(200, Math.max(0, v)) : 100);
+                    }}
+                    className="w-16 p-1.5 bg-white rounded-xl border border-slate-300 text-xs font-bold text-center focus:outline-none"
+                    aria-label="Margem sobre o lucro por hora, em porcentagem"
+                  />
+                </div>
+                <p className="text-[9px] text-slate-400">
+                  100% cobra o lucro cheio pelas horas da corrida. Em corridas longas, reduza para baixar o preço.
+                </p>
               </div>
             </div>
 
@@ -1064,7 +1114,7 @@ export default function PrivateRideCalculatorModal({
                 </div>
 
                 <div className="flex justify-between">
-                  <span>Seu lucro por hora ({calc.totalCommittedMinutes} min × {formatCurrency(effectiveHourlyRate)}/h):</span>
+                  <span>Seu lucro por hora ({calc.totalCommittedMinutes} min × {formatCurrency(effectiveHourlyRate)}/h{hourlyMarginPercent !== 100 ? ` × ${hourlyMarginPercent}%` : ''}):</span>
                   <span className="font-semibold text-white">{formatCurrency(calc.opportunityCostTotal)}</span>
                 </div>
 
