@@ -148,7 +148,8 @@ export interface PrivateRide {
   displacementMinutes: number; // Tempo até o cliente
   tripKm: number; // Viagem
   tripMinutes: number; // Tempo da viagem
-  returnEmpty: boolean; // Volto vazio? (default true)
+  returnEmpty: boolean; // Cobra a volta inteira (km, tempo e pedágio)? (default true)
+  returnTollOnly?: boolean; // Cobra só o pedágio da volta (sem km nem tempo). Só vale quando returnEmpty é false
   returnKm: number; // Km de retorno
   returnMinutes: number; // Tempo de retorno
   totalKm: number;
