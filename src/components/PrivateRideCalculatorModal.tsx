@@ -120,6 +120,11 @@ export default function PrivateRideCalculatorModal({
   const [destinationSuggestions, setDestinationSuggestions] = useState<Array<{ placeId: string; text: string; secondaryText: string }>>([]);
   const [showOriginSuggestions, setShowOriginSuggestions] = useState(false);
   const [showDestinationSuggestions, setShowDestinationSuggestions] = useState(false);
+  // Ponto de partida escolhido à mão (ex.: Rio Centro) para calcular o deslocamento até o embarque
+  const [startText, setStartText] = useState('');
+  const [startPlaceId, setStartPlaceId] = useState<string | undefined>(undefined);
+  const [startSuggestions, setStartSuggestions] = useState<Array<{ placeId: string; text: string; secondaryText: string }>>([]);
+  const [showStartSuggestions, setShowStartSuggestions] = useState(false);
   const [isCalculatingRoute, setIsCalculatingRoute] = useState(false);
   const [mapsApiError, setMapsApiError] = useState<string | null>(null);
   const sessionTokenRef = React.useRef(crypto.randomUUID());
@@ -173,6 +178,29 @@ export default function PrivateRideCalculatorModal({
     }, 350);
     return () => clearTimeout(timer);
   }, [destination, destinationPlaceId]);
+
+  useEffect(() => {
+    if (!startText || startText.trim().length < 3 || startPlaceId) {
+      setStartSuggestions([]);
+      setShowStartSuggestions(false);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await authFetch(`/api/maps/autocomplete?input=${encodeURIComponent(startText)}&sessionToken=${sessionTokenRef.current}`);
+        if (res.ok) {
+          const data = await res.json();
+          setStartSuggestions(data.suggestions || []);
+          setShowStartSuggestions(true);
+        } else if (res.status === 503 || res.status === 502 || res.status === 429) {
+          setMapsApiError("Não foi possível calcular automaticamente — preencha os km manualmente");
+        }
+      } catch (e) {
+        console.warn("Autocomplete error:", e);
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [startText, startPlaceId]);
 
   useEffect(() => {
     if (!originPlaceId || !destinationPlaceId) return;
@@ -244,6 +272,77 @@ export default function PrivateRideCalculatorModal({
     return new Date(base.getTime() + offsetMinutes * 60000).toISOString();
   };
 
+  // Calcula o deslocamento (partida -> embarque) e, se a volta inteira é cobrada, a volta (destino -> partida).
+  // A partida é o GPS ({lat, lng}) ou um lugar escolhido na lista do Google ({placeId}).
+  const calculateDisplacementFrom = async (
+    from: { lat: number; lng: number } | { placeId: string },
+    isCurrent: () => boolean = () => true
+  ) => {
+    if (!originPlaceId) return;
+    setMapsApiError(null);
+    setIsCalculatingRoute(true);
+    let failed = false;
+    try {
+      const dispRes = await authFetch('/api/maps/route', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // Saída = momento de ficar offline (horário marcado - deslocamento - folga)
+        body: JSON.stringify({
+          origin: from,
+          destination: { placeId: originPlaceId },
+          departureTime: departureAt(-(displacementMinutes + (settings.bookingBufferMinutes || 15)))
+        })
+      });
+      if (dispRes.ok) {
+        const data = await dispRes.json();
+        if (isCurrent()) {
+          if (typeof data.km === 'number') setDisplacementKm(data.km);
+          if (typeof data.minutes === 'number') setDisplacementMinutes(data.minutes);
+          setMapsFilled(p => ({ ...p, displacement: true }));
+        }
+      } else {
+        failed = true;
+      }
+      if (returnEmpty && destinationPlaceId) {
+        const retRes = await authFetch('/api/maps/route', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          // Saída = horário marcado + tempo da viagem (quando o passageiro já foi deixado)
+          body: JSON.stringify({
+            origin: { placeId: destinationPlaceId },
+            destination: from,
+            departureTime: departureAt(tripMinutes)
+          })
+        });
+        if (retRes.ok) {
+          const data = await retRes.json();
+          if (isCurrent()) {
+            if (typeof data.km === 'number') setReturnKm(data.km);
+            if (typeof data.minutes === 'number') setReturnMinutes(data.minutes);
+            setMapsFilled(p => ({ ...p, ret: true }));
+          }
+        } else {
+          failed = true;
+        }
+      }
+    } catch (e) {
+      console.warn('Displacement route error:', e);
+      failed = true;
+    } finally {
+      setIsCalculatingRoute(false);
+    }
+    if (failed && isCurrent()) setMapsApiError('Não foi possível calcular automaticamente — preencha os km manualmente');
+  };
+
+  // Partida escolhida à mão: calcula assim que partida e embarque estão escolhidos na lista,
+  // e de novo se o embarque, o destino, a data, a hora ou a cobrança da volta mudarem
+  useEffect(() => {
+    if (!startPlaceId || !originPlaceId) return;
+    let active = true;
+    calculateDisplacementFrom({ placeId: startPlaceId }, () => active);
+    return () => { active = false; };
+  }, [startPlaceId, originPlaceId, destinationPlaceId, scheduledDate, scheduledTime, returnEmpty]);
+
   const handleUseMyCurrentLocation = () => {
     if (!navigator.geolocation) {
       setMapsApiError('Seu navegador não permite obter a localização.');
@@ -256,56 +355,8 @@ export default function PrivateRideCalculatorModal({
     setMapsApiError(null);
     setIsCalculatingRoute(true);
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        let failed = false;
-        try {
-          const dispRes = await authFetch('/api/maps/route', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            // Saída = momento de ficar offline (horário marcado - deslocamento - folga)
-            body: JSON.stringify({
-              origin: { lat, lng },
-              destination: { placeId: originPlaceId },
-              departureTime: departureAt(-(displacementMinutes + (settings.bookingBufferMinutes || 15)))
-            })
-          });
-          if (dispRes.ok) {
-            const data = await dispRes.json();
-            if (typeof data.km === 'number') setDisplacementKm(data.km);
-            if (typeof data.minutes === 'number') setDisplacementMinutes(data.minutes);
-            setMapsFilled(p => ({ ...p, displacement: true }));
-          } else {
-            failed = true;
-          }
-          if (returnEmpty && destinationPlaceId) {
-            const retRes = await authFetch('/api/maps/route', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              // Saída = horário marcado + tempo da viagem (quando o passageiro já foi deixado)
-              body: JSON.stringify({
-                origin: { placeId: destinationPlaceId },
-                destination: { lat, lng },
-                departureTime: departureAt(tripMinutes)
-              })
-            });
-            if (retRes.ok) {
-              const data = await retRes.json();
-              if (typeof data.km === 'number') setReturnKm(data.km);
-              if (typeof data.minutes === 'number') setReturnMinutes(data.minutes);
-              setMapsFilled(p => ({ ...p, ret: true }));
-            } else {
-              failed = true;
-            }
-          }
-        } catch (e) {
-          console.warn('Geolocation route error:', e);
-          failed = true;
-        } finally {
-          setIsCalculatingRoute(false);
-        }
-        if (failed) setMapsApiError('Não foi possível calcular automaticamente — preencha os km manualmente');
+      (pos) => {
+        calculateDisplacementFrom({ lat: pos.coords.latitude, lng: pos.coords.longitude });
       },
       (err) => {
         console.warn('Geolocation error:', err);
@@ -316,8 +367,18 @@ export default function PrivateRideCalculatorModal({
     );
   };
 
-  const pickSuggestion = (field: 'origin' | 'destination', sug: { placeId: string; text: string; secondaryText: string }) => {
+  const pickSuggestion = (field: 'origin' | 'destination' | 'start', sug: { placeId: string; text: string; secondaryText: string }) => {
     const label = sug.secondaryText ? sug.text + ' - ' + sug.secondaryText : sug.text;
+    if (field === 'start') {
+      // A partida só muda o deslocamento: pedágio e rota da viagem não mudam
+      setStartText(label);
+      setStartPlaceId(sug.placeId);
+      setStartSuggestions([]);
+      setShowStartSuggestions(false);
+      sessionTokenRef.current = crypto.randomUUID();
+      setMapsApiError(null);
+      return;
+    }
     const placeChanged = field === 'origin' ? sug.placeId !== originPlaceId : sug.placeId !== destinationPlaceId;
     if (placeChanged) {
       // Rota nova: o pedágio estimado da rota anterior não vale mais
@@ -341,7 +402,7 @@ export default function PrivateRideCalculatorModal({
     setMapsApiError(null);
   };
 
-  const renderSuggestions = (field: 'origin' | 'destination', list: Array<{ placeId: string; text: string; secondaryText: string }>) => (
+  const renderSuggestions = (field: 'origin' | 'destination' | 'start', list: Array<{ placeId: string; text: string; secondaryText: string }>) => (
     <ul role="listbox" aria-label="Sugestões de endereço" className="mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100">
       {list.map((sug) => (
         <li key={sug.placeId}>
@@ -393,6 +454,8 @@ export default function PrivateRideCalculatorModal({
       setDestinationPlaceId(editingRide.destinationPlaceId);
       setMapsFilled({});
       setMapsApiError(null);
+      setStartText('');
+      setStartPlaceId(undefined);
       setScheduledDate(editingRide.scheduledDate || todayStr);
       setScheduledTime(editingRide.scheduledTime || '14:00');
       setNotes(editingRide.notes || '');
@@ -431,6 +494,8 @@ export default function PrivateRideCalculatorModal({
       setDestinationPlaceId(undefined);
       setMapsFilled({});
       setMapsApiError(null);
+      setStartText('');
+      setStartPlaceId(undefined);
       setScheduledDate(todayStr);
       setScheduledTime('14:00');
       setNotes('');
@@ -526,6 +591,12 @@ export default function PrivateRideCalculatorModal({
     editingRide,
     existingRides
   ]);
+
+  // Custo do deslocamento até o embarque: já está dentro dos totais, aparece só como informação
+  const displacementCost = Math.round(
+    ((Number(displacementKm) || 0) * effectiveCostPerKm +
+      ((Number(displacementMinutes) || 0) / 60) * effectiveHourlyRate * (hourlyMarginPercent / 100)) * 100
+  ) / 100;
 
   if (!isOpen) return null;
 
@@ -871,6 +942,29 @@ export default function PrivateRideCalculatorModal({
               )}
             </div>
 
+            {/* Partida escolhida à mão (ex.: Rio Centro) */}
+            <div>
+              <label className="text-[11px] font-bold text-slate-600 block mb-1">Ou partir de outro local (opcional)</label>
+              <input
+                type="text"
+                value={startText}
+                onChange={(e) => { setStartText(e.target.value); setStartPlaceId(undefined); }}
+                onFocus={() => { if (startSuggestions.length) setShowStartSuggestions(true); }}
+                onBlur={() => setTimeout(() => setShowStartSuggestions(false), 150)}
+                autoComplete="off"
+                placeholder="Ex.: Rio Centro, Anil, garagem"
+                className="w-full p-3 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              />
+              {showStartSuggestions && startSuggestions.length > 0 && renderSuggestions('start', startSuggestions)}
+              <p className="text-[9px] text-slate-400 mt-1">
+                {startPlaceId
+                  ? (originPlaceId
+                      ? 'Deslocamento (e volta, se cobrada) calculados a partir deste local.'
+                      : 'Agora escolha o local de embarque na lista para calcular.')
+                  : 'Escolha o local na lista. Vale no lugar da sua localização atual.'}
+              </p>
+            </div>
+
             {/* Distâncias e Tempos (Km e Minutos) */}
             <div className="space-y-3 pt-2 border-t border-slate-100">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Distâncias e Tempos Estimados</span>
@@ -1203,6 +1297,11 @@ export default function PrivateRideCalculatorModal({
                 <div className="flex justify-between">
                   <span>Seu lucro por hora ({calc.totalCommittedMinutes} min × {formatCurrency(effectiveHourlyRate)}/h{hourlyMarginPercent !== 100 ? ` × ${hourlyMarginPercent}%` : ''}):</span>
                   <span className="font-semibold text-white">{formatCurrency(calc.opportunityCostTotal)}</span>
+                </div>
+
+                <div className="flex justify-between gap-2 text-[11px] italic text-slate-400">
+                  <span>Deslocamento até o embarque ({displacementKm} km, {displacementMinutes} min), já dentro das duas linhas acima:</span>
+                  <span className="shrink-0">{formatCurrency(displacementCost)}</span>
                 </div>
 
                 {calc.totalExtras > 0 && (
