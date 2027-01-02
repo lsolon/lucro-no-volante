@@ -1064,7 +1064,7 @@ export default function PrivateRideCalculatorModal({
                 </div>
 
                 <div className="flex justify-between">
-                  <span>Tempo comprometido ({calc.totalCommittedMinutes} min × {formatCurrency(effectiveHourlyRate)}/h):</span>
+                  <span>Seu lucro por hora ({calc.totalCommittedMinutes} min × {formatCurrency(effectiveHourlyRate)}/h):</span>
                   <span className="font-semibold text-white">{formatCurrency(calc.opportunityCostTotal)}</span>
                 </div>
 

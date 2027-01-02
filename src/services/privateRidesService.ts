@@ -141,7 +141,8 @@ export function calculateDriverNetHourlyProfit(
     // Filtra dias de trabalho com registro de tempo de trabalho
     const dayMap = new Map<string, { earnings: number; expenses: number; minutes: number; dayOfWeek: number }>();
 
-    entries.forEach(e => {
+    // Gastos e ganhos marcados como viagem pessoal ficam fora do lucro por hora
+    entries.filter(e => !e.viagemPessoal).forEach(e => {
       const dateKey = e.data.replace(/\//g, '-');
       const cur = dayMap.get(dateKey) || { earnings: 0, expenses: 0, minutes: 0, dayOfWeek: new Date(dateKey + 'T12:00:00').getDay() };
       
