@@ -209,6 +209,14 @@ export default function PrivateRideCalculatorModal({
     return () => { isMounted = false; };
   }, [originPlaceId, destinationPlaceId, scheduledDate, scheduledTime]);
 
+  // Horário (ISO) = horário agendado + deslocamento em minutos (pode ser negativo).
+  // Retorna undefined se a data/hora for inválida. O servidor ignora horários que já passaram.
+  const departureAt = (offsetMinutes: number) => {
+    const base = new Date(scheduledDate + 'T' + scheduledTime + ':00');
+    if (isNaN(base.getTime())) return undefined;
+    return new Date(base.getTime() + offsetMinutes * 60000).toISOString();
+  };
+
   const handleUseMyCurrentLocation = () => {
     if (!navigator.geolocation) {
       setMapsApiError('Seu navegador não permite obter a localização.');
@@ -229,7 +237,12 @@ export default function PrivateRideCalculatorModal({
           const dispRes = await authFetch('/api/maps/route', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ origin: { lat, lng }, destination: { placeId: originPlaceId } })
+            // Saída = momento de ficar offline (horário marcado - deslocamento - folga)
+            body: JSON.stringify({
+              origin: { lat, lng },
+              destination: { placeId: originPlaceId },
+              departureTime: departureAt(-(displacementMinutes + (settings.bookingBufferMinutes || 15)))
+            })
           });
           if (dispRes.ok) {
             const data = await dispRes.json();
@@ -243,7 +256,12 @@ export default function PrivateRideCalculatorModal({
             const retRes = await authFetch('/api/maps/route', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ origin: { placeId: destinationPlaceId }, destination: { lat, lng } })
+              // Saída = horário marcado + tempo da viagem (quando o passageiro já foi deixado)
+              body: JSON.stringify({
+                origin: { placeId: destinationPlaceId },
+                destination: { lat, lng },
+                departureTime: departureAt(tripMinutes)
+              })
             });
             if (retRes.ok) {
               const data = await retRes.json();
