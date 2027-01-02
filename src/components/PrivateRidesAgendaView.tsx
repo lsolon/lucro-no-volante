@@ -20,7 +20,8 @@ import {
   MessageCircle,
   HelpCircle,
   RefreshCw,
-  ExternalLink
+  ExternalLink,
+  Navigation
 } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import { 
@@ -637,6 +638,37 @@ export default function PrivateRidesAgendaView({
   );
 }
 
+// Links para abrir a navegação no Google Maps e no Waze (a partir do endereço da corrida).
+// Sem origem: os dois apps partem da localização atual do motorista.
+function buildNavigationLinks(address: string, placeId?: string) {
+  const q = encodeURIComponent(address);
+  const google = `https://www.google.com/maps/dir/?api=1&destination=${q}${placeId ? `&destination_place_id=${encodeURIComponent(placeId)}` : ''}&travelmode=driving`;
+  const waze = `https://waze.com/ul?q=${q}&navigate=yes`;
+  return { google, waze };
+}
+
+// Botões "Waze" e "Google Maps" para o motorista abrir a rota até um endereço
+function NavigationButtons({ label, address, placeId }: { label: string; address: string; placeId?: string }) {
+  if (!address) return null;
+  const links = buildNavigationLinks(address, placeId);
+  const linkClass = 'py-2.5 bg-sky-50 hover:bg-sky-100 active:scale-95 text-sky-700 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors';
+  return (
+    <div className="space-y-1.5">
+      <span className="text-[10px] text-slate-400 uppercase font-bold block">{label}</span>
+      <div className="grid grid-cols-2 gap-2">
+        <a href={links.waze} target="_blank" rel="noopener noreferrer" className={linkClass}>
+          <Navigation size={14} />
+          Waze
+        </a>
+        <a href={links.google} target="_blank" rel="noopener noreferrer" className={linkClass}>
+          <Navigation size={14} />
+          Google Maps
+        </a>
+      </div>
+    </div>
+  );
+}
+
 // Subcomponente de Card de Corrida
 interface RideCardProps {
   ride: PrivateRide;
@@ -825,6 +857,8 @@ function RideCard({
               Iniciar Corrida
             </button>
 
+            <NavigationButtons label="Ir até o embarque" address={ride.origin} placeId={ride.originPlaceId} />
+
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={onCopyLink}
@@ -847,13 +881,16 @@ function RideCard({
 
         {/* Caso 3: Em Andamento */}
         {ride.status === 'em_andamento' && (
-          <button
-            onClick={onFinishRide}
-            className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white rounded-xl font-black text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20 transition-all"
-          >
-            <Flag size={16} />
-            Finalizar Corrida & Cobrar Restante
-          </button>
+          <div className="space-y-2">
+            <NavigationButtons label="Navegar até o destino" address={ride.destination} placeId={ride.destinationPlaceId} />
+            <button
+              onClick={onFinishRide}
+              className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white rounded-xl font-black text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20 transition-all"
+            >
+              <Flag size={16} />
+              Finalizar Corrida & Cobrar Restante
+            </button>
+          </div>
         )}
 
         {/* Caso 4: Concluída */}
