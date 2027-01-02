@@ -91,6 +91,9 @@ export default function PrivateRideCalculatorModal({
 
   // Extras
   const [toll, setToll] = useState<number>(0);
+  // Estimativa de pedágio do Google para a ida (por sentido) e se o motorista já editou o campo
+  const [tollEstimate, setTollEstimate] = useState<{ status: 'estimated' | 'unknown' | 'none'; amount: number } | null>(null);
+  const [tollEdited, setTollEdited] = useState(false);
   const [parking, setParking] = useState<number>(0);
   const [otherExtra, setOtherExtra] = useState<number>(0);
 
@@ -119,6 +122,8 @@ export default function PrivateRideCalculatorModal({
   const sessionTokenRef = React.useRef(crypto.randomUUID());
   const [mapsFilled, setMapsFilled] = useState<{ displacement?: boolean; trip?: boolean; ret?: boolean }>({});
   const skipRouteCalcRef = React.useRef(false);
+  // Rota (origem|destino) cujo pedágio já foi pedido ao Google; evita cobrar de novo ao mudar só data/hora
+  const tollKeyRef = React.useRef<string | null>(null);
 
   useEffect(() => {
     if (!origin || origin.trim().length < 3 || originPlaceId) {
@@ -176,13 +181,16 @@ export default function PrivateRideCalculatorModal({
       try {
         const depDate = new Date(scheduledDate + 'T' + scheduledTime + ':00');
         const departureTime = isNaN(depDate.getTime()) ? undefined : depDate.toISOString();
+        const tollKey = `${originPlaceId}|${destinationPlaceId}`;
+        const includeTolls = tollKeyRef.current !== tollKey;
         const res = await authFetch('/api/maps/route', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             origin: { placeId: originPlaceId },
             destination: { placeId: destinationPlaceId },
-            departureTime
+            departureTime,
+            includeTolls
           })
         });
         if (res.ok) {
@@ -190,6 +198,10 @@ export default function PrivateRideCalculatorModal({
           if (isMounted && data.km !== undefined && data.minutes !== undefined) {
             setTripKm(data.km);
             setTripMinutes(data.minutes);
+            if (includeTolls && data.toll) {
+              tollKeyRef.current = tollKey;
+              setTollEstimate(data.toll);
+            }
           setMapsFilled(p => ({ ...p, trip: true }));
             if (returnEmpty && (returnKm === 0 || returnKm === tripKm)) {
               setReturnKm(data.km);
@@ -209,6 +221,17 @@ export default function PrivateRideCalculatorModal({
     calcRoute();
     return () => { isMounted = false; };
   }, [originPlaceId, destinationPlaceId, scheduledDate, scheduledTime]);
+
+  // Preenche o pedágio com a estimativa do Google (dobrada se a volta vazia é cobrada),
+  // enquanto o motorista não tiver editado o campo à mão
+  useEffect(() => {
+    if (!tollEstimate || tollEdited) return;
+    if (tollEstimate.status === 'estimated') {
+      setToll(Math.round(tollEstimate.amount * (returnEmpty ? 2 : 1) * 100) / 100);
+    } else if (tollEstimate.status === 'none') {
+      setToll(0);
+    }
+  }, [tollEstimate, tollEdited, returnEmpty]);
 
   // Horário (ISO) = horário agendado + deslocamento em minutos (pode ser negativo).
   // Retorna undefined se a data/hora for inválida. O servidor ignora horários que já passaram.
@@ -292,6 +315,14 @@ export default function PrivateRideCalculatorModal({
 
   const pickSuggestion = (field: 'origin' | 'destination', sug: { placeId: string; text: string; secondaryText: string }) => {
     const label = sug.secondaryText ? sug.text + ' - ' + sug.secondaryText : sug.text;
+    const placeChanged = field === 'origin' ? sug.placeId !== originPlaceId : sug.placeId !== destinationPlaceId;
+    if (placeChanged) {
+      // Rota nova: o pedágio estimado da rota anterior não vale mais
+      if (!tollEdited) setToll(0);
+      setTollEdited(false);
+      setTollEstimate(null);
+      tollKeyRef.current = null;
+    }
     if (field === 'origin') {
       setOrigin(label);
       setOriginPlaceId(sug.placeId);
@@ -382,6 +413,10 @@ export default function PrivateRideCalculatorModal({
       }
       // Corridas antigas não têm margem salva: valem 100% (lucro cheio por hora)
       setHourlyMarginPercent(editingRide.hourlyMarginPercent ?? 100);
+      // O pedágio salvo na corrida não é sobrescrito pela estimativa do Google
+      setTollEstimate(null);
+      setTollEdited(true);
+      tollKeyRef.current = null;
     } else {
       // Resetar para valores padrão
       setPassengerName('');
@@ -399,6 +434,10 @@ export default function PrivateRideCalculatorModal({
       setIsSaving(false);
       setFormError(null);
       setHourlyMarginPercent(100);
+      setToll(0);
+      setTollEstimate(null);
+      setTollEdited(false);
+      tollKeyRef.current = null;
     }
   }, [editingRide, isOpen, todayStr]);
 
@@ -1055,7 +1094,7 @@ export default function PrivateRideCalculatorModal({
                     step={0.5}
                     min={0}
                     value={toll || ''}
-                    onChange={(e) => setToll(Number(e.target.value))}
+                    onChange={(e) => { setTollEdited(true); setToll(Number(e.target.value)); }}
                     placeholder="0,00"
                     className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none"
                   />
@@ -1085,6 +1124,17 @@ export default function PrivateRideCalculatorModal({
                   />
                 </div>
               </div>
+              {tollEstimate?.status === 'estimated' && (
+                <p className="text-[9px] text-slate-400">
+                  Pedágio: estimativa do Google de {formatCurrency(tollEstimate.amount)} por sentido{returnEmpty ? ' (dobrado pela volta vazia)' : ''}.{' '}
+                  {tollEdited ? 'Você alterou o valor.' : 'Confira antes de enviar.'}
+                </p>
+              )}
+              {tollEstimate?.status === 'unknown' && (
+                <p className="text-[9px] text-slate-400">
+                  O Google indica pedágio na rota, mas sem o valor. Preencha o pedágio à mão.
+                </p>
+              )}
             </div>
 
             {/* Observações */}
